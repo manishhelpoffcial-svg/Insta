@@ -31,13 +31,22 @@ class InstagramStorage(context: Context) {
         return try {
             val parsed = adapter.fromJson(raw)
             if (parsed != null && parsed.posts.isNotEmpty()) {
-                if (seedVersion < CURRENT_DEMO_VERSION) {
+                val stateToUse = if (seedVersion < CURRENT_DEMO_VERSION) {
                     val migrated = migrateToDemoV2(parsed)
                     saveState(migrated)
                     prefs.edit().putInt(KEY_DEMO_VERSION, CURRENT_DEMO_VERSION).apply()
                     migrated
                 } else {
                     parsed
+                }
+                if (stateToUse.accountInsights.viewersTotal == "12,418" || stateToUse.accountInsights.viewersTotal.isBlank()) {
+                    stateToUse.copy(
+                        accountInsights = stateToUse.accountInsights.copy(
+                            viewersTotal = stateToUse.accountInsights.overviewViews
+                        )
+                    )
+                } else {
+                    stateToUse
                 }
             } else {
                 val fresh = DefaultSampleData.createInitialState()

@@ -35,6 +35,12 @@ jobs:
       - name: Grant Execute Permission to Gradlew
         run: chmod +x gradlew
 
+      - name: Convert Instagram Logo to Transparent PNG
+        run: |
+          pip install pillow
+          python3 scripts/convert_logo.py
+          ls -lh app/src/main/res/drawable/ic_instagram_logo.png
+
       - name: Run Unit Tests
         env:
           JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2"

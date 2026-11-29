@@ -683,12 +683,18 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateAccountInsights(updated: AccountInsightsData) {
+        val sanitizedViewers = if (updated.viewersTotal == "12,418" || updated.viewersTotal.isBlank()) {
+            updated.overviewViews
+        } else {
+            updated.viewersTotal
+        }
+        val finalUpdated = updated.copy(viewersTotal = sanitizedViewers)
         updateAndPersist { state ->
             state.copy(
-                accountInsights = updated,
+                accountInsights = finalUpdated,
                 profile = state.profile.copy(
-                    dashboardSubtitle = "${updated.dashboardViews} views in the last ${updated.timeframeLabel}.",
-                    followersCount = updated.audienceFollowersTotal.ifBlank { state.profile.followersCount },
+                    dashboardSubtitle = "${finalUpdated.dashboardViews} views in the last ${finalUpdated.timeframeLabel}.",
+                    followersCount = finalUpdated.audienceFollowersTotal.ifBlank { state.profile.followersCount },
                 ),
             )
         }

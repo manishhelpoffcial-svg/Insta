@@ -491,8 +491,13 @@ private fun AccountOverviewTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Viewers", fontSize = 14.5.sp, color = palette.textSecondary)
+                    val displayViewers = if (accountInsights.viewersTotal == "12,418" || accountInsights.viewersTotal.isBlank()) {
+                        accountInsights.overviewViews
+                    } else {
+                        accountInsights.viewersTotal
+                    }
                     Text(
-                        text = accountInsights.viewersTotal,
+                        text = displayViewers,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary,
