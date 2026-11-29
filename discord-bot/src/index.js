@@ -1,25 +1,19 @@
-import dns from 'node:dns';
-dns.setDefaultResultOrder('ipv4first');
-
 import { Client, GatewayIntentBits, Partials } from 'discord.js';
 import { CONFIG, validateConfig } from '../config/constants.js';
 import { onReady } from './events/ready.js';
 import { onInteractionCreate } from './events/interactionCreate.js';
 import { onMessageCreate } from './events/messageCreate.js';
 import { startExpirationScheduler } from './scheduler/expirationCron.js';
-
-process.on('unhandledRejection', (reason, promise) => {
-    console.error('[Discord Bot Unhandled Rejection]', reason);
-});
-process.on('uncaughtException', (err) => {
-    console.error('[Discord Bot Uncaught Exception]', err);
-});
+import { initInviteTracker, handleGuildMemberAdd } from './invites/inviteTracker.js';
+import { initGiveaways } from './giveaways/giveawayManager.js';
 
 validateConfig();
 
 const client = new Client({
     intents: [
         GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMembers,
+        GatewayIntentBits.GuildInvites,
         GatewayIntentBits.GuildMessages,
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.DirectMessages
@@ -37,15 +31,29 @@ const client = new Client({
 client.once('ready', () => {
     onReady(client);
     startExpirationScheduler(client);
+    initInviteTracker(client);
+    initGiveaways(client);
 });
 
+client.on('guildMemberAdd', (member) => handleGuildMemberAdd(member, client));
 client.on('interactionCreate', onInteractionCreate);
 client.on('messageCreate', onMessageCreate);
 
-if (CONFIG.DISCORD_BOT_TOKEN) {
-    client.login(CONFIG.DISCORD_BOT_TOKEN).catch(err => {
-        console.error('[Discord Bot Login Error]', err.message);
-    });
-} else {
-    console.warn('[Discord Bot] DISCORD_BOT_TOKEN not configured yet. Bot will start once configured in .env');
+async function connectWithRetry() {
+    if (!CONFIG.DISCORD_BOT_TOKEN) {
+        console.warn('[Discord Bot] DISCORD_BOT_TOKEN not configured yet.');
+        return;
+    }
+    while (true) {
+        try {
+            console.log('[Discord Bot] Connecting to Discord Gateway...');
+            await client.login(CONFIG.DISCORD_BOT_TOKEN);
+            break;
+        } catch (err) {
+            console.error('[Discord Bot Login Error]', err.message, '- retrying in 5 seconds...');
+            await new Promise(r => setTimeout(r, 5000));
+        }
+    }
 }
+
+connectWithRetry();

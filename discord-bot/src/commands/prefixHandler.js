@@ -14,6 +14,7 @@ import { buildUsageEmbed } from './customer/usage.js';
 import { buildPaymentHistoryEmbed } from './customer/payments.js';
 import { changeUserPassword, linkAccount, unlinkAccount } from './customer/accountAuth.js';
 import { createTicket, addTicketMessage } from './customer/support.js';
+import { executeCloseTicketWithReason } from '../tickets/ticketSystem.js';
 import { findUser, updateUserAccountStatus, extendUserSubscription, getSystemStatistics } from '../admin/adminActions.js';
 import { getOrCreateAccount } from '../accounts/accountManager.js';
 import { provisionSubscription } from '../subscriptions/subscriptionManager.js';
@@ -239,6 +240,102 @@ export async function handlePrefixCommand(message) {
         }
 
         return message.reply(`${EMOJIS.SUPPORT} **Support Commands:**\n• \`.support create <subject>\`\n• \`.support reply <ticket_id> <msg>\`\n• \`.support close <ticket_id>\`\n• \`.support list\``);
+    }
+
+    // .upi <amount> [customer_remark]
+    if (command === 'upi') {
+        const amountStr = args[0];
+        if (!amountStr) {
+            return message.reply(`${EMOJIS.WARNING || '⚠️'} **Usage:** \`.upi <amount> [customer_remark]\`\n**Example:** \`.upi 499\` or \`.upi 499 Pro License\``);
+        }
+
+        const amount = parseFloat(amountStr.replace(/[^0-9.]/g, ''));
+        if (isNaN(amount) || amount <= 0) {
+            return message.reply(`${EMOJIS.ERROR || '❌'} Please specify a valid amount (e.g. \`.upi 499\`).`);
+        }
+
+        const customRemark = args.slice(1).join(' ').trim() || `IX-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const pa = encodeURIComponent(CONFIG.UPI_ID.trim());
+        const pn = encodeURIComponent(CONFIG.MERCHANT_NAME.trim());
+        const am = encodeURIComponent(amount.toFixed(2));
+        const tn = encodeURIComponent(customRemark.slice(0, 30));
+        const upiLink = `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(upiLink)}`;
+
+        const embed = new EmbedBuilder()
+            .setColor(CONFIG.COLORS.INFO)
+            .setTitle(`${EMOJIS.UPI || '⚡'} Instant UPI Payment — ${formatCurrency(amount)}`)
+            .setDescription(
+                `Please scan the QR code below or use the payment details to complete your UPI transfer.\n\n` +
+                `**Payment Instructions:**\n` +
+                `1. Scan the QR code using any UPI app (PhonePe, Google Pay, Paytm, etc.).\n` +
+                `2. Verify the Payee Name matches **${CONFIG.MERCHANT_NAME}**.\n` +
+                `3. **IMPORTANT:** Copy & paste the **Customer Remark** below into your UPI app's Note/Remark field!`
+            )
+            .addFields(
+                { name: `${EMOJIS.UPI || '⚡'} Merchant UPI ID`, value: `\`${CONFIG.UPI_ID}\``, inline: true },
+                { name: '👤 Payee Name', value: `\`${CONFIG.MERCHANT_NAME}\``, inline: true },
+                { name: `${EMOJIS.RUPEE || '💰'} Exact Amount`, value: `**${formatCurrency(amount)}**`, inline: true },
+                { name: '💬 Customer Remark (Add in UPI note)', value: `\`\`\`\n${customRemark}\n\`\`\``, inline: false },
+                { name: '🔗 Direct UPI Link', value: `[Tap to Pay via UPI App](${upiLink})`, inline: false }
+            )
+            .setImage(qrUrl)
+            .setFooter({ text: 'InSightX HQ • Take a screenshot after payment and send it here' })
+            .setTimestamp();
+
+        return message.reply({ embeds: [embed] });
+    }
+
+    // .ticket close [reason] / .ticketclose [reason] / .close [reason]
+    if (['ticket', 'ticketclose', 'close'].includes(command)) {
+        let sub = (args[0] || '').toLowerCase();
+        let reason = args.slice(1).join(' ').trim();
+        if (command === 'close' || command === 'ticketclose') {
+            reason = args.join(' ').trim();
+            sub = 'close';
+        }
+
+        if (sub === 'close') {
+            const supabase = getSupabase();
+            const { data: ticket } = await supabase
+                .from('support_tickets')
+                .select('*')
+                .eq('channel_id', message.channel.id)
+                .single();
+
+            if (!ticket) {
+                return message.reply(`${EMOJIS.ERROR} This command can only be used inside an active ticket channel.`);
+            }
+
+            const isOwner = ticket.discord_user_id === message.author.id;
+            if (!isAdmin && !isOwner) {
+                return message.reply(`${EMOJIS.ERROR} Only staff or the ticket creator can close this ticket.`);
+            }
+
+            const closeReason = reason || 'Issue resolved / Support inquiry completed';
+            await executeCloseTicketWithReason({
+                channel: message.channel,
+                ticket,
+                closedById: message.author.id,
+                reason: closeReason,
+                client: message.client
+            });
+            return true;
+        }
+
+        if (sub === 'claim') {
+            if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
+            const supabase = getSupabase();
+            const { data: ticket } = await supabase
+                .from('support_tickets')
+                .select('*')
+                .eq('channel_id', message.channel.id)
+                .single();
+
+            if (!ticket) return message.reply(`${EMOJIS.ERROR} Not an active ticket channel.`);
+            await supabase.from('support_tickets').update({ assigned_to: message.author.id }).eq('id', ticket.id);
+            return message.reply(`${EMOJIS.SUCCESS} Ticket claimed by <@${message.author.id}>.`);
+        }
     }
 
     // ==========================================
@@ -500,11 +597,9 @@ export async function handlePrefixCommand(message) {
         return message.reply(`${EMOJIS.KEY || '🔑'} **Usage:** \`.key create [duration] [@user]\` | \`.key info <key>\` | \`.key reset <key>\` | \`.key revoke <key>\` | \`.key list\``);
     }
 
-    // .createuser shortcut
+    // .createuser shortcut (deprecated - points to .key create)
     if (command === 'createuser') {
-        if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
-        args = ['create', ...args];
-        command = 'user';
+        return message.reply(`${EMOJIS.INFO || 'ℹ️'} Direct user creation has been replaced with Option A Hardware License Keys. Please use \`.key create [duration] [@user]\` instead!`);
     }
 
     // .user <subcommand>
@@ -513,6 +608,10 @@ export async function handlePrefixCommand(message) {
         const sub = (args[0] || '').toLowerCase();
         const target = args[1];
         const supabase = getSupabase();
+
+        if (sub === 'create') {
+            return message.reply(`${EMOJIS.INFO || 'ℹ️'} Direct user creation has been replaced with Option A Hardware License Keys.\n👉 Use \`.key create [duration] [@user]\` to generate a 1-phone hardware locked key!`);
+        }
 
         if (sub === 'list' || sub === 'accounts') {
             const page = parseInt(args[1], 10) || 1;
@@ -740,6 +839,106 @@ export async function handlePrefixCommand(message) {
         const sub = (args[0] || '').toLowerCase();
         const ref = (args[1] || '').toUpperCase();
         const supabase = getSupabase();
+
+        if (sub === 'received' || sub === 'add') {
+            const firstArg = args[1];
+            if (!firstArg) {
+                return message.reply(`${EMOJIS.WARNING || '⚠️'} **Usage:** \`.payment received <amount> <@user> [duration]\` OR \`.payment received <payment_reference>\``);
+            }
+
+            if (firstArg.toUpperCase().startsWith('PAY-')) {
+                const refCode = firstArg.toUpperCase();
+                const { data: payment } = await supabase.from('payments').select('*, products(*), plans(*)').eq('payment_reference', refCode).single();
+                if (!payment) return message.reply(`${EMOJIS.ERROR} Payment reference \`${refCode}\` not found.`);
+
+                await approveAndFulfillPayment({
+                    client: message.client,
+                    payment,
+                    adminId: message.author.id
+                });
+
+                return message.reply(`${EMOJIS.SUCCESS || '✅'} Payment \`${refCode}\` marked as received and approved! Credentials sent to user.`);
+            }
+
+            const amountNum = parseFloat(firstArg.replace(/[^0-9.]/g, ''));
+            if (isNaN(amountNum) || amountNum <= 0) {
+                return message.reply(`${EMOJIS.ERROR} Please specify a valid amount (e.g. \`.payment received 499 @user 30d\`).`);
+            }
+
+            let targetDiscordUser = message.mentions.users.first();
+            let durationDays = 30;
+            const remaining = args.slice(2);
+            for (const arg of remaining) {
+                if (arg.startsWith('<@') || /^\d{17,20}$/.test(arg)) {
+                    if (!targetDiscordUser && /^\d{17,20}$/.test(arg)) {
+                        targetDiscordUser = await message.client.users.fetch(arg).catch(() => null);
+                    }
+                } else if (/^(\d+)[dD]?$/.test(arg) || arg.toLowerCase() === 'lifetime') {
+                    durationDays = arg.toLowerCase() === 'lifetime' ? 36500 : parseInt(arg, 10);
+                }
+            }
+
+            if (!targetDiscordUser) {
+                return message.reply(`${EMOJIS.WARNING} Please mention the user who paid (e.g. \`.payment received ${amountNum} @username 30d\`).`);
+            }
+
+            const planName = durationDays >= 36500 ? 'Lifetime License' : `${durationDays} Days License`;
+            const keyData = await createLicenseKey({
+                durationDays,
+                notes: `Payment of ${formatCurrency(amountNum)} received by ${message.author.tag}`,
+                createdBy: message.author.tag,
+                planName
+            });
+
+            const paymentRef = `PAY-REC-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+            await supabase.from('payments').insert([{
+                payment_reference: paymentRef,
+                discord_user_id: targetDiscordUser.id,
+                amount: amountNum,
+                currency: 'INR',
+                payment_status: 'approved',
+                payment_method: 'UPI',
+                reviewed_by: message.author.id,
+                reviewed_at: new Date().toISOString(),
+                created_at: new Date().toISOString()
+            }]).catch(() => {});
+
+            const dmEmbed = createLicenseKeyDmEmbed({
+                keyCode: keyData.key_code,
+                durationDays,
+                planName,
+                createdBy: message.author.tag
+            });
+            const sent = await sendDiscordDm(message.client, targetDiscordUser.id, dmEmbed);
+
+            const receiptEmbed = new EmbedBuilder()
+                .setColor(CONFIG.COLORS.SUCCESS)
+                .setTitle(`${EMOJIS.RECEIPT || '🧾'} Payment Received & Verified`)
+                .setDescription(
+                    `Payment of **${formatCurrency(amountNum)}** has been recorded and verified!\n` +
+                    `Hardware-locked Option A License Key provisioned and delivered.`
+                )
+                .addFields(
+                    { name: 'Customer', value: `<@${targetDiscordUser.id}> (\`${targetDiscordUser.id}\`)`, inline: true },
+                    { name: 'Amount Paid', value: `**${formatCurrency(amountNum)}**`, inline: true },
+                    { name: 'Duration / Plan', value: `\`${planName}\``, inline: true },
+                    { name: 'License Key', value: `\`\`\`\n${keyData.key_code}\n\`\`\``, inline: false },
+                    { name: 'Payment Reference', value: `\`${paymentRef}\``, inline: true },
+                    { name: 'Verified By', value: `<@${message.author.id}>`, inline: true },
+                    { name: 'DM Status', value: sent ? '📬 Direct Message Delivered' : '⚠️ DM failed (DMs closed)', inline: true }
+                )
+                .setFooter({ text: 'InSightX HQ • Payment Audit System' })
+                .setTimestamp();
+
+            await logSecurity(message.client, new EmbedBuilder()
+                .setColor(CONFIG.COLORS.SUCCESS)
+                .setTitle(`${EMOJIS.RECEIPT || '🧾'} Payment Received via Admin Command`)
+                .setDescription(`Admin <@${message.author.id}> verified payment of **${formatCurrency(amountNum)}** from <@${targetDiscordUser.id}>. Key: \`${keyData.key_code}\``)
+                .setTimestamp()
+            );
+
+            return message.reply({ embeds: [receiptEmbed] });
+        }
 
         if (sub === 'pending') {
             const { data: list } = await supabase.from('payments').select('*, plans(*)').in('payment_status', ['pending_review', 'pending']).limit(10);

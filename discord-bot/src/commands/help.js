@@ -50,9 +50,9 @@ const ADMIN_HELP_CATEGORIES = [
     },
     {
         value: 'accounts',
-        label: 'User Accounts & Device Lock',
-        description: '.account-list, .user create, ban, reset, unlock',
-        emoji: getEmojiId(EMOJIS.USERS)
+        label: 'Option A License Keys & Hardware Lock',
+        description: '.key create, info, reset, list, revoke',
+        emoji: getEmojiId(EMOJIS.KEY || EMOJIS.USERS)
     },
     {
         value: 'subscriptions',
@@ -116,6 +116,7 @@ export function createHelpEmbed(category = 'overview') {
                 {
                     name: `${EMOJIS.UPI} Checkout & Subscriptions`,
                     value:
+                        `${EMOJIS.UPI || '⚡'} \`.upi <amount> [remark]\` — Generate dynamic UPI payment QR with customer remark\n` +
                         `${EMOJIS.PREMIUM} \`.plans\` — View all subscription plans & pricing *(alias: \`.pricing\`)*\n` +
                         `${EMOJIS.PLAN} \`.purchase\` — Browse products & plans and pay via UPI *(alias: \`.buy\`)*\n` +
                         `${EMOJIS.SUBSCRIPTION} \`.subscription\` — View your active plan & days remaining *(alias: \`.expiry\`)*\n` +
@@ -150,7 +151,7 @@ export function createHelpEmbed(category = 'overview') {
                         `${EMOJIS.SUCCESS} \`.support create <subject>\` — Open a new support ticket\n` +
                         `${EMOJIS.LOGS} \`.support list\` — View your support tickets\n` +
                         `${EMOJIS.REFRESH} \`.support reply <ticket_id> <message>\` — Reply to a ticket\n` +
-                        `${EMOJIS.ERROR} \`.support close <ticket_id>\` — Close a support ticket\n` +
+                        `${EMOJIS.ERROR} \`.ticket close [reason]\` — Close ticket with reason & generate HTML web transcript *(alias: \`.close\`)*\n` +
                         `${EMOJIS.PENDING} \`.support reopen <ticket_id>\` — Reopen a closed ticket`
                 }
             );
@@ -201,39 +202,26 @@ export function createAdminHelpEmbed(category = 'overview') {
 
     if (category === 'accounts') {
         return embed
-            .setTitle(`${EMOJIS.USERS} InSightX HQ — User Accounts & Device Controls`)
-            .setDescription(`Full customer profile, credentials, and hardware device lock management:`)
+            .setTitle(`${EMOJIS.KEY || '🔑'} InSightX HQ — Option A License Keys & Hardware Controls`)
+            .setDescription(`Manage 1-phone hardware locked license keys and device controls:`)
             .addFields(
                 {
-                    name: `${EMOJIS.PROFILE} Account Inspection`,
+                    name: `${EMOJIS.KEY || '🔑'} Option A License Keys (1 Phone Lock)`,
                     value:
-                        `• \`.account-list [page]\` — Show all database accounts, Discord links & device locks *(aliases: \`.accounts\`, \`.accountlist\`)*\n` +
-                        `• \`.user info <target>\` — View detailed profile, UUID, status & discord ID`
+                        `• \`.key create [duration] [@user] [notes]\` — Generate Option A license key (e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
+                        `• \`.key info <key>\` — Inspect status, bound hardware device ID & activation date\n` +
+                        `• \`.key reset <key>\` — Clear device lock so user can activate on a new phone *(alias: \`.key unlock\`)*\n` +
+                        `• \`.key list [limit]\` — List all generated license keys with lock status\n` +
+                        `• \`.key revoke <key>\` — Revoke and permanently deactivate a key`
                 },
                 {
-                    name: `${EMOJIS.KEY || '🔑'} Option A License Keys & Hardware Lock`,
+                    name: `${EMOJIS.PROFILE} Device & Profile Moderation`,
                     value:
-                        `• \`.key create [duration] [@user] [notes]\` — Generate Option A license key (1 phone lock, e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
-                        `• \`.key info <key>\` — Inspect status, hardware lock & bound device ID\n` +
-                        `• \`.key reset <key>\` — Clear device lock so user can activate on a new device\n` +
-                        `• \`.key list [limit]\` — List all generated license keys\n` +
-                        `• \`.key revoke <key>\` — Revoke and invalidate a license key`
-                },
-                {
-                    name: `${EMOJIS.SECURITY} Credentials & Device Locks`,
-                    value:
-                        `• \`.user create <username> [password] [duration] [@user]\` — Provision user credentials & validity (e.g. 7d, 30d, 365d, lifetime) & auto-DM user\n` +
-                        `• \`.user reset-password <target> [new_pass]\` — Set a new app login password\n` +
-                        `• \`.user unlock-device <target>\` — Clear hardware device lock so customer can log in on a new phone *(alias: \`.user reset-device\`)*`
-                },
-                {
-                    name: `${EMOJIS.WARNING} Moderation Actions`,
-                    value:
-                        `• \`.user suspend <target> [reason]\` — Temporarily block app login\n` +
-                        `• \`.user unsuspend <target>\` — Lift suspension & restore access\n` +
-                        `• \`.user ban <target> [reason]\` — Permanently ban user account\n` +
-                        `• \`.user unban <target>\` — Lift permanent ban\n` +
-                        `• \`.user delete <target>\` — Purge user profile & auth records`
+                        `• \`.account-list [page]\` — Show all accounts, Discord links & hardware locks\n` +
+                        `• \`.user info <target>\` — View profile details, UUID & status\n` +
+                        `• \`.user unlock-device <target>\` — Clear hardware device lock for account\n` +
+                        `• \`.user suspend <target> [reason]\` — Temporarily block app access\n` +
+                        `• \`.user ban <target> [reason]\` — Permanently ban access`
                 }
             );
     }
@@ -263,23 +251,25 @@ export function createAdminHelpEmbed(category = 'overview') {
     if (category === 'payments') {
         return embed
             .setTitle(`${EMOJIS.PAYMENT} InSightX HQ — Payment Verification Queue & Ledger`)
-            .setDescription(`Review UPI transaction proofs, approve accounts, or issue refunds:`)
+            .setDescription(`Review UPI proofs, record payments received, or issue refunds:`)
             .addFields(
                 {
-                    name: `${EMOJIS.PENDING} Verification Queue`,
+                    name: `${EMOJIS.PENDING} Verification & Recording`,
                     value:
+                        `• \`.payment received <amount> <@user> [duration]\` — Record payment received & auto-issue Option A License Key *(alias: \`.payment add\`)*\n` +
+                        `• \`.payment received <reference>\` — Mark pending reference as received & approved\n` +
                         `• \`.payment pending\` — List pending payment screenshots waiting in queue\n` +
-                        `• \`.payment approve <reference>\` — Verify transaction, create account & DM spoiler credentials\n` +
-                        `• \`.payment reject <reference> [reason]\` — Reject verification & DM user the reason`
+                        `• \`.payment approve <reference>\` — Verify transaction, create account & DM credentials\n` +
+                        `• \`.payment reject <reference> [reason]\` — Reject verification & DM user reason`
                 },
                 {
-                    name: `${EMOJIS.TRANSACTION} Ledger, Invoices & Refunds`,
+                    name: `${EMOJIS.TRANSACTION} Ledger, Invoices & UPI Requests`,
                     value:
+                        `• \`.upi <amount> [remark]\` — Generate dynamic UPI QR Code with customer remark\n` +
                         `• \`.invoice <@user> <amount> [paid|unpaid] [remark]\` — Generate box-shaped PDF/HTML invoice with QR *(alias: \`/invoice\`)*\n` +
                         `• \`.payment refund <reference>\` — Mark refunded & revoke subscription access\n` +
                         `• \`.payment history\` — View last 10 transaction records\n` +
-                        `• \`.payment accepted\` — View verified approved payments\n` +
-                        `• \`.payment rejected\` — View declined payment attempts`
+                        `• \`.payment accepted\` — View verified approved payments`
                 }
             );
     }
@@ -330,9 +320,9 @@ export function createAdminHelpEmbed(category = 'overview') {
             `Welcome to the **InSightX HQ Staff Control Center** ${EMOJIS.SECURITY}!\n` +
             `All administrative commands use the **\`.\` prefix**. Pick a category below to explore available tools:\n\n` +
             `${EMOJIS.KEY || '🔑'} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
-            `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user create\`, \`.user info\`, \`.user reset-password\`, \`.user unlock-device\`, \`.user ban\`\n` +
+            `${EMOJIS.PAYMENT} **Payments & UPI** — \`.upi <amount>\`, \`.payment received\`, \`.payment pending\`, \`.payment approve\`, \`.payment reject\`\n` +
+            `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user info\`, \`.user unlock-device\`, \`.user ban\`\n` +
             `${EMOJIS.SUBSCRIPTION} **Subscriptions** — \`.subscription extend\`, \`.subscription expire\`, \`.subscription list\`\n` +
-            `${EMOJIS.PAYMENT} **Payments** — \`.payment pending\`, \`.payment approve\`, \`.payment reject\`, \`.payment refund\`\n` +
             `${EMOJIS.USAGE} **Usage & Limits** — \`.usage leaderboard\`, \`.usage reset\`, \`.usage set-limit\`\n` +
             `${EMOJIS.SYSTEM} **System & Owner** — \`.system status\`, \`.system uptime\`, \`.uploademojis\`, \`.owner\``
         );

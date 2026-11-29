@@ -1,4 +1,5 @@
 import { execute as executePurchase } from '../commands/purchase.js';
+import { execute as executePlans } from '../commands/plans.js';
 import { execute as executeAdmin } from '../commands/admin.js';
 import { execute as executeHelp } from '../commands/help.js';
 import { execute as executePing } from '../commands/ping.js';
@@ -16,14 +17,30 @@ import { execute as executeUsageAdmin } from '../commands/admin/usageCmds.js';
 import { execute as executeOwner } from '../commands/owner/ownerCmds.js';
 import { execute as executeSystem } from '../commands/system/systemCmds.js';
 import { execute as executeUploadEmojis } from '../commands/admin/uploadEmojis.js';
+import { execute as executeAccountList, handleAccountListSelectUser, handleAccountListUnlockUserButton } from '../commands/admin/accountList.js';
+import { execute as executeInvoice } from '../commands/admin/invoiceCmd.js';
+import { execute as executeGiveaway } from '../commands/admin/giveawayCmd.js';
+import { handleGiveawayButton } from '../giveaways/giveawayManager.js';
+import { handleAccountListPageButton } from '../interactions/buttons/account_list_page.js';
+import { handleAdminDashboardButton, handleAdminUnlockModal } from '../admin/adminDashboard.js';
 import { handleSelectProduct } from '../interactions/selects/select_product.js';
 import { handleSelectPlan } from '../interactions/selects/select_plan.js';
+import { handleHelpCategorySelect, handleAdminHelpCategorySelect } from '../interactions/selects/select_help.js';
 import { handleEmailModal } from '../interactions/modals/email_modal.js';
 import { handleUploadScreenshotButton } from '../interactions/buttons/upload_screenshot.js';
 import { handleApprovePayment } from '../interactions/buttons/approve_payment.js';
 import { handleRejectPaymentButton } from '../interactions/buttons/reject_payment.js';
 import { handleRejectionModal } from '../interactions/modals/rejection_modal.js';
 import { handleViewCustomerButton } from '../interactions/buttons/view_customer.js';
+import { handleOpenPaymentTicket, handleClosePaymentTicket } from '../interactions/buttons/payment_ticket.js';
+import {
+    handleOpenCategoryTicket,
+    handleClaimTicket,
+    handleCloseTicket,
+    handleCloseTicketModal,
+    handleManualTranscript,
+    handleRateTicket
+} from '../tickets/ticketSystem.js';
 
 export async function onInteractionCreate(interaction) {
     try {
@@ -31,6 +48,9 @@ export async function onInteractionCreate(interaction) {
         if (interaction.isChatInputCommand()) {
             if (interaction.commandName === 'purchase') {
                 return await executePurchase(interaction);
+            }
+            if (interaction.commandName === 'plans') {
+                return await executePlans(interaction);
             }
             if (interaction.commandName === 'admin') {
                 return await executeAdmin(interaction);
@@ -83,6 +103,15 @@ export async function onInteractionCreate(interaction) {
             if (interaction.commandName === 'uploademojis') {
                 return await executeUploadEmojis(interaction);
             }
+            if (interaction.commandName === 'account-list') {
+                return await executeAccountList(interaction);
+            }
+            if (interaction.commandName === 'invoice') {
+                return await executeInvoice(interaction);
+            }
+            if (interaction.commandName === 'giveaway') {
+                return await executeGiveaway(interaction);
+            }
         }
 
         // 2. Select Menus
@@ -93,20 +122,41 @@ export async function onInteractionCreate(interaction) {
             if (interaction.customId === 'select_plan') {
                 return await handleSelectPlan(interaction);
             }
+            if (interaction.customId === 'help_category') {
+                return await handleHelpCategorySelect(interaction);
+            }
+            if (interaction.customId === 'adhelp_category') {
+                return await handleAdminHelpCategorySelect(interaction);
+            }
+            if (interaction.customId === 'acctlist_select_user') {
+                return await handleAccountListSelectUser(interaction);
+            }
         }
 
         // 3. Modals
         if (interaction.isModalSubmit()) {
+            if (interaction.customId.startsWith('modal_ticket_close_')) {
+                return await handleCloseTicketModal(interaction);
+            }
             if (interaction.customId.startsWith('email_modal_')) {
                 return await handleEmailModal(interaction);
             }
             if (interaction.customId.startsWith('rejection_modal_')) {
                 return await handleRejectionModal(interaction);
             }
+            if (interaction.customId === 'admin_modal_unlock') {
+                return await handleAdminUnlockModal(interaction);
+            }
         }
 
         // 4. Buttons
         if (interaction.isButton()) {
+            if (interaction.customId.startsWith('admin_dash_')) {
+                return await handleAdminDashboardButton(interaction);
+            }
+            if (interaction.customId.startsWith('acctlist_unlock_')) {
+                return await handleAccountListUnlockUserButton(interaction);
+            }
             if (interaction.customId.startsWith('upload_shot_')) {
                 return await handleUploadScreenshotButton(interaction);
             }
@@ -118,6 +168,33 @@ export async function onInteractionCreate(interaction) {
             }
             if (interaction.customId.startsWith('view_cust_')) {
                 return await handleViewCustomerButton(interaction);
+            }
+            if (interaction.customId === 'open_payment_ticket') {
+                return await handleOpenPaymentTicket(interaction);
+            }
+            if (interaction.customId.startsWith('close_payment_ticket_')) {
+                return await handleClosePaymentTicket(interaction);
+            }
+            if (interaction.customId.startsWith('acctlist_page_')) {
+                return await handleAccountListPageButton(interaction);
+            }
+            if (interaction.customId.startsWith('ticket_open_')) {
+                return await handleOpenCategoryTicket(interaction);
+            }
+            if (interaction.customId.startsWith('ticket_claim_')) {
+                return await handleClaimTicket(interaction);
+            }
+            if (interaction.customId.startsWith('ticket_close_')) {
+                return await handleCloseTicket(interaction);
+            }
+            if (interaction.customId.startsWith('ticket_transcript_')) {
+                return await handleManualTranscript(interaction);
+            }
+            if (interaction.customId.startsWith('ticket_rate_')) {
+                return await handleRateTicket(interaction);
+            }
+            if (interaction.customId.startsWith('giveaway_')) {
+                return await handleGiveawayButton(interaction);
             }
         }
     } catch (err) {

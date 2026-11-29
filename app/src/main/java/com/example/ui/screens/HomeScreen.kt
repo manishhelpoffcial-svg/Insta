@@ -148,18 +148,18 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
-                .padding(horizontal = 12.dp),
+                .height(52.dp)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             IconButton(
                 onClick = { onStoryClick(stories.firstOrNull()?.id ?: "s0") },
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(46.dp),
             ) {
                 IgPlusIcon(
                     tint = colors.textPrimary,
-                    size = 22.dp,
+                    size = 23.dp,
                     contentDescription = "Create",
                 )
             }
@@ -168,7 +168,7 @@ fun HomeScreen(
                 painter = painterResource(R.drawable.ic_instagram_logo),
                 contentDescription = "Instagram",
                 modifier = Modifier
-                    .height(38.dp)
+                    .height(44.dp)
                     .wrapContentWidth(),
                 contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.textPrimary),
@@ -176,12 +176,12 @@ fun HomeScreen(
 
             IconButton(
                 onClick = onNotificationsClick,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(46.dp),
             ) {
                 IgHeartStrokeIcon(
                     filled = false,
                     tint = colors.textPrimary,
-                    size = 25.dp,
+                    size = 26.dp,
                 )
             }
         }

@@ -116,35 +116,15 @@ fun InstagramAppRoot(
             }
         }
         is AuthUiState.Unauthenticated -> {
-            when (state.screen) {
-                AuthScreenType.LOGIN -> {
-                    LoginScreen(
-                        isLoading = state.isLoading,
-                        errorMessage = state.errorMessage,
-                        onLoginClick = { id, pass -> viewModel.login(id, pass) },
-                        onActivateKeyClick = { key -> viewModel.activateLicenseKey(key) },
-                        onNavigateRegister = { viewModel.setAuthScreen(AuthScreenType.REGISTER) },
-                        onNavigateForgotPassword = { viewModel.setAuthScreen(AuthScreenType.FORGOT_PASSWORD) },
-                        onContinueGuestMode = null,
-                    )
-                }
-                AuthScreenType.REGISTER -> {
-                    RegisterScreen(
-                        isLoading = state.isLoading,
-                        errorMessage = state.errorMessage,
-                        onRegisterClick = { em, un, pass -> viewModel.register(em, un, pass) },
-                        onNavigateLogin = { viewModel.setAuthScreen(AuthScreenType.LOGIN) },
-                    )
-                }
-                AuthScreenType.FORGOT_PASSWORD -> {
-                    ForgotPasswordScreen(
-                        isLoading = state.isLoading,
-                        message = state.infoMessage ?: state.errorMessage,
-                        onSendReset = { em -> viewModel.forgotPassword(em) },
-                        onNavigateBack = { viewModel.setAuthScreen(AuthScreenType.LOGIN) },
-                    )
-                }
-            }
+            LoginScreen(
+                isLoading = state.isLoading,
+                errorMessage = state.errorMessage,
+                onLoginClick = { id, _ -> viewModel.activateLicenseKey(id) },
+                onActivateKeyClick = { key -> viewModel.activateLicenseKey(key) },
+                onNavigateRegister = {},
+                onNavigateForgotPassword = {},
+                onContinueGuestMode = null,
+            )
         }
         is AuthUiState.AccessGated -> {
             AccessGatedScreen(
