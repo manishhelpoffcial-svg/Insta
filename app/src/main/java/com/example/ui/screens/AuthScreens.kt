@@ -75,16 +75,20 @@ fun LoginScreen(
     isLoading: Boolean,
     errorMessage: String?,
     onLoginClick: (identifier: String, pass: String) -> Unit,
+    onActivateKeyClick: ((String) -> Unit)? = null,
     onNavigateRegister: () -> Unit,
     onNavigateForgotPassword: () -> Unit,
     onContinueGuestMode: (() -> Unit)? = null,
 ) {
     val colors = InstagramTheme.colors
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 = License Key (Option A), 1 = Account Credentials
+    var licenseKey by remember { mutableStateOf("") }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    val canSubmit = identifier.isNotBlank() && password.length >= 4 && !isLoading
+    val canSubmitCreds = identifier.isNotBlank() && password.length >= 4 && !isLoading
+    val canSubmitKey = licenseKey.trim().length >= 8 && !isLoading
 
     Column(
         modifier = Modifier
@@ -183,97 +187,214 @@ fun LoginScreen(
                 }
             }
 
-            // Identifier Input (Username / Email)
-            OutlinedTextField(
-                value = identifier,
-                onValueChange = { identifier = it },
-                label = { Text("Database Username or Email", style = IgTypography.secondaryMeta.copy(fontSize = 13.sp)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = IgBlue,
-                    unfocusedBorderColor = colors.hairline,
-                    focusedContainerColor = colors.surface,
-                    unfocusedContainerColor = colors.surface,
-                    focusedTextColor = colors.textPrimary,
-                    unfocusedTextColor = colors.textPrimary,
-                    focusedLabelColor = IgBlue,
-                    unfocusedLabelColor = colors.textSecondary,
-                ),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            // Password Input
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Database Password", style = IgTypography.secondaryMeta.copy(fontSize = 13.sp)) },
-                singleLine = true,
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canSubmit) onLoginClick(identifier, password) }),
-                trailingIcon = {
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                        Icon(
-                            imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = IgBlue,
-                    unfocusedBorderColor = colors.hairline,
-                    focusedContainerColor = colors.surface,
-                    unfocusedContainerColor = colors.surface,
-                    focusedTextColor = colors.textPrimary,
-                    unfocusedTextColor = colors.textPrimary,
-                    focusedLabelColor = IgBlue,
-                    unfocusedLabelColor = colors.textSecondary,
-                ),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // Mode Selector Tabs (License Key vs Account Login)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.hairline, RoundedCornerShape(10.dp))
+                    .padding(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selectedTab == 0) IgBlue else Color.Transparent)
+                        .clickable { selectedTab = 0 }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "License Key",
+                        fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedTab == 0) Color.White else colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selectedTab == 1) IgBlue else Color.Transparent)
+                        .clickable { selectedTab = 1 }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Account Login",
+                        fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedTab == 1) Color.White else colors.textSecondary,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
 
             Spacer(Modifier.height(20.dp))
 
-            // Unlock Application Button
-            Button(
-                onClick = { onLoginClick(identifier, password) },
-                enabled = canSubmit,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0095F6),
-                    disabledContainerColor = Color(0xFF0095F6).copy(alpha = 0.4f),
-                    contentColor = Color.White,
-                    disabledContentColor = Color.White.copy(alpha = 0.6f),
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            ) {
-                if (isLoading) {
-                    InstagramCircularSpinner(
-                        size = 20.dp,
-                        strokeWidth = 2.dp,
-                        color = Color.White,
-                    )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
+            if (selectedTab == 0) {
+                // License Key Input
+                OutlinedTextField(
+                    value = licenseKey,
+                    onValueChange = { licenseKey = it.uppercase() },
+                    label = { Text("License Key (IX-XXXX-XXXX-XXXX)", style = IgTypography.secondaryMeta.copy(fontSize = 13.sp)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canSubmitKey) onActivateKeyClick?.invoke(licenseKey) }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = IgBlue,
+                        unfocusedBorderColor = colors.hairline,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface,
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary,
+                        focusedLabelColor = IgBlue,
+                        unfocusedLabelColor = colors.textSecondary,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    text = "Option A Hardware Lock: 1 Phone per License Key. Your device binds automatically upon first activation.",
+                    style = IgTypography.secondaryMeta.copy(fontSize = 11.5.sp),
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // Activate Button
+                Button(
+                    onClick = { onActivateKeyClick?.invoke(licenseKey) },
+                    enabled = canSubmitKey,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0095F6),
+                        disabledContainerColor = Color(0xFF0095F6).copy(alpha = 0.4f),
+                        contentColor = Color.White,
+                        disabledContentColor = Color.White.copy(alpha = 0.6f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    if (isLoading) {
+                        InstagramCircularSpinner(
+                            size = 20.dp,
+                            strokeWidth = 2.dp,
+                            color = Color.White,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Unlock Application", style = IgTypography.button)
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Activate Device & Unlock", style = IgTypography.button)
+                        }
                     }
                 }
+            } else {
+                // Identifier Input (Username / Email)
+                OutlinedTextField(
+                    value = identifier,
+                    onValueChange = { identifier = it },
+                    label = { Text("Database Username or Email", style = IgTypography.secondaryMeta.copy(fontSize = 13.sp)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = IgBlue,
+                        unfocusedBorderColor = colors.hairline,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface,
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary,
+                        focusedLabelColor = IgBlue,
+                        unfocusedLabelColor = colors.textSecondary,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                // Password Input
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Database Password", style = IgTypography.secondaryMeta.copy(fontSize = 13.sp)) },
+                    singleLine = true,
+                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canSubmitCreds) onLoginClick(identifier, password) }),
+                    trailingIcon = {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            Icon(
+                                imageVector = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = IgBlue,
+                        unfocusedBorderColor = colors.hairline,
+                        focusedContainerColor = colors.surface,
+                        unfocusedContainerColor = colors.surface,
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary,
+                        focusedLabelColor = IgBlue,
+                        unfocusedLabelColor = colors.textSecondary,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                // Unlock Application Button
+                Button(
+                    onClick = { onLoginClick(identifier, password) },
+                    enabled = canSubmitCreds,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0095F6),
+                        disabledContainerColor = Color(0xFF0095F6).copy(alpha = 0.4f),
+                        contentColor = Color.White,
+                        disabledContentColor = Color.White.copy(alpha = 0.6f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    if (isLoading) {
+                        InstagramCircularSpinner(
+                            size = 20.dp,
+                            strokeWidth = 2.dp,
+                            color = Color.White,
+                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Unlock Application", style = IgTypography.button)
+                        }
+                    }
+                }
+            }
             }
         }
 

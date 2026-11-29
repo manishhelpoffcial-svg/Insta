@@ -168,7 +168,7 @@ fun HomeScreen(
                 painter = painterResource(R.drawable.ic_instagram_logo),
                 contentDescription = "Instagram",
                 modifier = Modifier
-                    .height(30.dp)
+                    .height(38.dp)
                     .wrapContentWidth(),
                 contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.textPrimary),

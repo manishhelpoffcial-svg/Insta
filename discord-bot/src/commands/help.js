@@ -130,9 +130,8 @@ export function createHelpEmbed(category = 'overview') {
             .setDescription(`Monitor your action quotas and live bot connection health:`)
             .addFields(
                 {
-                    name: `${EMOJIS.ANALYTICS} Quotas & Downloads`,
+                    name: `${EMOJIS.ANALYTICS} Quotas & Diagnostics`,
                     value:
-                        `${EMOJIS.PACKAGE || '📦'} \`.apk\` — Download latest Instagram APK build directly *(alias: \`.app\`)*\n` +
                         `${EMOJIS.LIMIT} \`.myusage\` — Check today's action quota & monthly total *(alias: \`.mylimit\`)*\n` +
                         `${EMOJIS.SERVER} \`.ping\` — Check message latency & WebSocket gateway speed\n` +
                         `${EMOJIS.HOME} \`.help\` — Open this interactive command center *(alias: \`.commands\`)*`
@@ -212,6 +211,15 @@ export function createAdminHelpEmbed(category = 'overview') {
                         `• \`.user info <target>\` — View detailed profile, UUID, status & discord ID`
                 },
                 {
+                    name: `${EMOJIS.KEY || '🔑'} Option A License Keys & Hardware Lock`,
+                    value:
+                        `• \`.key create [duration] [@user] [notes]\` — Generate Option A license key (1 phone lock, e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
+                        `• \`.key info <key>\` — Inspect status, hardware lock & bound device ID\n` +
+                        `• \`.key reset <key>\` — Clear device lock so user can activate on a new device\n` +
+                        `• \`.key list [limit]\` — List all generated license keys\n` +
+                        `• \`.key revoke <key>\` — Revoke and invalidate a license key`
+                },
+                {
                     name: `${EMOJIS.SECURITY} Credentials & Device Locks`,
                     value:
                         `• \`.user create <username> [password] [duration] [@user]\` — Provision user credentials & validity (e.g. 7d, 30d, 365d, lifetime) & auto-DM user\n` +
@@ -265,8 +273,9 @@ export function createAdminHelpEmbed(category = 'overview') {
                         `• \`.payment reject <reference> [reason]\` — Reject verification & DM user the reason`
                 },
                 {
-                    name: `${EMOJIS.TRANSACTION} Ledger & Refunds`,
+                    name: `${EMOJIS.TRANSACTION} Ledger, Invoices & Refunds`,
                     value:
+                        `• \`.invoice <@user> <amount> [paid|unpaid] [remark]\` — Generate box-shaped PDF/HTML invoice with QR *(alias: \`/invoice\`)*\n` +
                         `• \`.payment refund <reference>\` — Mark refunded & revoke subscription access\n` +
                         `• \`.payment history\` — View last 10 transaction records\n` +
                         `• \`.payment accepted\` — View verified approved payments\n` +
@@ -300,6 +309,7 @@ export function createAdminHelpEmbed(category = 'overview') {
                     value:
                         `• \`.system status\` / \`.admin stats\` — Real-time revenue, accounts & database telemetry\n` +
                         `• \`.system uptime\` — Bot process uptime duration\n` +
+                        `• \`.giveaway start <duration> [winners] <prize>\` — Launch interactive giveaway *(aliases: \`.gstart\`, \`.gend\`, \`.greroll\`)*\n` +
                         `• \`.uploademojis [prefix]\` — Upload custom server emojis from an attached .zip`
                 },
                 {
@@ -319,6 +329,7 @@ export function createAdminHelpEmbed(category = 'overview') {
         .setDescription(
             `Welcome to the **InSightX HQ Staff Control Center** ${EMOJIS.SECURITY}!\n` +
             `All administrative commands use the **\`.\` prefix**. Pick a category below to explore available tools:\n\n` +
+            `${EMOJIS.KEY || '🔑'} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
             `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user create\`, \`.user info\`, \`.user reset-password\`, \`.user unlock-device\`, \`.user ban\`\n` +
             `${EMOJIS.SUBSCRIPTION} **Subscriptions** — \`.subscription extend\`, \`.subscription expire\`, \`.subscription list\`\n` +
             `${EMOJIS.PAYMENT} **Payments** — \`.payment pending\`, \`.payment approve\`, \`.payment reject\`, \`.payment refund\`\n` +

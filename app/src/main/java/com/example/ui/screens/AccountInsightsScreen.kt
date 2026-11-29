@@ -38,6 +38,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -346,6 +347,7 @@ private fun AccountOverviewTab(
 ) {
     var selectedMetricIdx by remember { mutableIntStateOf(0) } // 0=Views, 1=Net followers, 2=Interactions
     var interactionFilter by remember { mutableStateOf("All") }
+    var editingContentType by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val topPosts = remember(ownPosts) {
         ownPosts.sortedByDescending { parseNumericCount(it.insights.views) }
@@ -384,7 +386,7 @@ private fun AccountOverviewTab(
                     isEditMode = isEditMode,
                     onValueChange = { next ->
                         val cleaned = next.filter { it.isDigit() || it == ',' }
-                        onUpdateAccountInsights(accountInsights.copy(overviewViews = cleaned))
+                        onUpdateAccountInsights(accountInsights.copy(overviewViews = cleaned, viewersTotal = cleaned))
                     },
                     palette = palette,
                     modifier = Modifier.testTag("overview_card_views"),
@@ -485,22 +487,30 @@ private fun AccountOverviewTab(
                     onShowInfo("Views by content type", "Shows how total views split across Reels, Posts, Stories, and Live videos by followers vs non-followers.")
                 }
                 Spacer(Modifier.height(12.dp))
+                val displayViewers = if (accountInsights.viewersTotal.isBlank() || accountInsights.viewersTotal == "12,418") {
+                    accountInsights.overviewViews
+                } else {
+                    accountInsights.viewersTotal
+                }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (isEditMode) Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { editingContentType = Pair("Viewers", displayViewers) }
+                                .padding(vertical = 4.dp)
+                            else Modifier
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Viewers", fontSize = 14.5.sp, color = palette.textSecondary)
-                    val displayViewers = if (accountInsights.viewersTotal == "12,418" || accountInsights.viewersTotal.isBlank()) {
-                        accountInsights.overviewViews
-                    } else {
-                        accountInsights.viewersTotal
-                    }
                     Text(
                         text = displayViewers,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
+                        color = if (isEditMode) IgInsightsMagenta else palette.textPrimary,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                     )
                 }
@@ -511,13 +521,41 @@ private fun AccountOverviewTab(
                 }
                 Spacer(Modifier.height(14.dp))
                 val followerShare = (accountInsights.followersPct / 100.0).toFloat()
-                StackedContentBarRow("Reels", accountInsights.reelsViews, 0.96f, followerShare, palette)
+                StackedContentBarRow(
+                    label = "Reels",
+                    countText = accountInsights.reelsViews,
+                    fillFraction = 0.96f,
+                    followersPortion = followerShare,
+                    palette = palette,
+                    onClick = if (isEditMode) { { editingContentType = Pair("Reels", accountInsights.reelsViews) } } else null,
+                )
                 Spacer(Modifier.height(12.dp))
-                StackedContentBarRow("Posts", accountInsights.postsViews, 0f, 0f, palette)
+                StackedContentBarRow(
+                    label = "Posts",
+                    countText = accountInsights.postsViews,
+                    fillFraction = if (parseNumericCount(accountInsights.postsViews) > 0) 0.5f else 0f,
+                    followersPortion = 0f,
+                    palette = palette,
+                    onClick = if (isEditMode) { { editingContentType = Pair("Posts", accountInsights.postsViews) } } else null,
+                )
                 Spacer(Modifier.height(12.dp))
-                StackedContentBarRow("Stories", accountInsights.storiesViews, 0f, 0f, palette)
+                StackedContentBarRow(
+                    label = "Stories",
+                    countText = accountInsights.storiesViews,
+                    fillFraction = if (parseNumericCount(accountInsights.storiesViews) > 0) 0.5f else 0f,
+                    followersPortion = 0f,
+                    palette = palette,
+                    onClick = if (isEditMode) { { editingContentType = Pair("Stories", accountInsights.storiesViews) } } else null,
+                )
                 Spacer(Modifier.height(12.dp))
-                StackedContentBarRow("Live videos", accountInsights.liveViews, 0f, 0f, palette)
+                StackedContentBarRow(
+                    label = "Live videos",
+                    countText = accountInsights.liveViews,
+                    fillFraction = if (parseNumericCount(accountInsights.liveViews) > 0) 0.5f else 0f,
+                    followersPortion = 0f,
+                    palette = palette,
+                    onClick = if (isEditMode) { { editingContentType = Pair("Live videos", accountInsights.liveViews) } } else null,
+                )
             }
         }
 
@@ -712,6 +750,49 @@ private fun AccountOverviewTab(
                 )
             }
         }
+    }
+
+    editingContentType?.let { (field, currentVal) ->
+        var draftValue by remember(field) { mutableStateOf(currentVal) }
+        AlertDialog(
+            onDismissRequest = { editingContentType = null },
+            containerColor = palette.card,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
+            title = { Text("Edit $field Count", fontWeight = FontWeight.Bold, fontSize = 16.5.sp) },
+            text = {
+                Column {
+                    Text("Enter custom count for $field:", fontSize = 13.sp, color = palette.textSecondary)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = draftValue,
+                        onValueChange = { draftValue = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleaned = draftValue.trim()
+                    when (field) {
+                        "Viewers" -> onUpdateAccountInsights(accountInsights.copy(viewersTotal = cleaned))
+                        "Reels" -> onUpdateAccountInsights(accountInsights.copy(reelsViews = cleaned))
+                        "Posts" -> onUpdateAccountInsights(accountInsights.copy(postsViews = cleaned))
+                        "Stories" -> onUpdateAccountInsights(accountInsights.copy(storiesViews = cleaned))
+                        "Live videos" -> onUpdateAccountInsights(accountInsights.copy(liveViews = cleaned))
+                    }
+                    editingContentType = null
+                }) {
+                    Text("Save", color = IgInsightsMagenta, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingContentType = null }) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+            },
+        )
     }
 }
 

@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getSupabase } from '../database/supabaseClient.js';
 import { isAdministrator } from '../interactions/buttons/approve_payment.js';
-import { createProductSelectEmbed, createPaymentRejectedEmbed, createUserCredentialsDmEmbed, createPasswordResetDmEmbed } from '../embeds/customerEmbeds.js';
+import { createProductSelectEmbed, createPaymentRejectedEmbed, createUserCredentialsDmEmbed, createPasswordResetDmEmbed, createLicenseKeyDmEmbed } from '../embeds/customerEmbeds.js';
+import { createLicenseKey, getLicenseKey, listLicenseKeys, resetLicenseKeyDevice, revokeLicenseKey } from '../database/licenseManager.js';
 import { createHelpEmbed, buildHelpPayload, createAdminHelpEmbed, buildAdminHelpPayload } from './help.js';
-import { buildPlansEmbed } from './plans.js';
+import { buildPlansEmbed, buildPlansComponents } from './plans.js';
 import { getUserAccountEmbed } from './account.js';
 import { buildCustomerProfileEmbed } from './customer/profile.js';
 import { buildSubscriptionEmbed } from './customer/subscription.js';
@@ -24,38 +25,11 @@ import { formatCurrency, formatDate } from '../utils/validators.js';
 import { processEmojiZip, buildEmojiUploadEmbed } from './admin/uploadEmojis.js';
 import { buildAccountListPayload } from './admin/accountList.js';
 import { buildAdminDashboardPayload } from '../admin/adminDashboard.js';
+import { executeInvoiceGeneration } from './admin/invoiceCmd.js';
+import { handlePrefixGiveaway } from './admin/giveawayCmd.js';
 import { logUserManagement, logSubscription, logSecurity } from '../utils/channelLogger.js';
 import { EMOJIS } from '../utils/emojis.js';
 import { CONFIG } from '../../config/constants.js';
-
-function findLatestApk() {
-    const candidatePaths = [
-        '/sdcard/Download/Instagram.apk',
-        '/storage/emulated/0/Download/Instagram.apk',
-        '/sdcard/insta/Instagram.apk',
-        '/storage/emulated/0/insta/Instagram.apk',
-        '/data/user/0/ai.antigem/files/home/.gemini/antigravity-cli/scratch/apk_download/Instagram-Debug-APK/app-debug.apk',
-        path.resolve(process.cwd(), 'Instagram.apk'),
-        path.resolve(process.cwd(), '../Download/Instagram.apk'),
-        path.resolve(process.cwd(), '../insta/Instagram.apk'),
-    ];
-
-    let latestFile = null;
-    let maxMtime = -1;
-
-    for (const p of candidatePaths) {
-        try {
-            if (fs.existsSync(p)) {
-                const stat = fs.statSync(p);
-                if (stat.isFile() && stat.size > 1024 * 1024 && stat.mtimeMs > maxMtime) {
-                    maxMtime = stat.mtimeMs;
-                    latestFile = p;
-                }
-            }
-        } catch (_) {}
-    }
-    return latestFile;
-}
 
 export async function handlePrefixCommand(message) {
     const rawContent = message.content.trim();
@@ -73,42 +47,6 @@ export async function handlePrefixCommand(message) {
     // ==========================================
     // 1. CUSTOMER COMMANDS
     // ==========================================
-
-    // .apk / .app / .getapk
-    if (['apk', 'app', 'getapk', 'latestapk'].includes(command)) {
-        const apkPath = findLatestApk();
-        if (!apkPath) {
-            await message.reply(`${EMOJIS.ERROR} No Instagram APK build found on the system. Please ensure the APK has been built.`);
-            return true;
-        }
-
-        const stat = fs.statSync(apkPath);
-        const sizeMb = (stat.size / (1024 * 1024)).toFixed(1);
-        const lastUpdated = new Date(stat.mtimeMs).toLocaleString();
-
-        const progressMsg = await message.reply(`${EMOJIS.REFRESH} Uploading latest **Instagram.apk** (${sizeMb} MB)... Please wait a moment.`);
-
-        try {
-            const attachment = new AttachmentBuilder(apkPath, { name: 'Instagram.apk' });
-            await message.reply({
-                content: `${EMOJIS.SUCCESS} **Here is the latest Instagram APK:**\n📂 **File:** \`Instagram.apk\`\n📦 **Size:** \`${sizeMb} MB\`\n⏱️ **Updated:** \`${lastUpdated}\``,
-                files: [attachment]
-            });
-            await progressMsg.delete().catch(() => {});
-        } catch (err) {
-            console.error('[APK Command Error]', err);
-            if (err.code === 40005 || err.message?.includes('Request entity too large') || err.message?.includes('too large')) {
-                await progressMsg.edit({
-                    content: `${EMOJIS.WARNING} **Discord File Size Limit Exceeded**\n\nThe APK size is **${sizeMb} MB**, which exceeds Discord's attachment limit for this channel/DM (standard servers allow up to 25 MB).\n\n💡 **Options to receive the direct file:**\n1. Boost this server to Level 3 (100 MB limit) to receive direct 60 MB file uploads.\n2. Or access the file directly on device storage at: \`/sdcard/Download/Instagram.apk\``
-                }).catch(() => {});
-            } else {
-                await progressMsg.edit({
-                    content: `${EMOJIS.ERROR} Failed to attach APK: ${err.message}`
-                }).catch(() => {});
-            }
-        }
-        return true;
-    }
 
     // .help / .commands
     if (command === 'help' || command === 'commands') {
@@ -177,7 +115,8 @@ export async function handlePrefixCommand(message) {
     // .plans / .pricing
     if (command === 'plans' || command === 'pricing') {
         const embed = await buildPlansEmbed();
-        await message.reply({ embeds: [embed] });
+        const components = buildPlansComponents();
+        await message.reply({ embeds: [embed], components });
         return true;
     }
 
@@ -321,6 +260,244 @@ export async function handlePrefixCommand(message) {
         const payload = await buildAccountListPayload(page);
         await message.reply(payload);
         return true;
+    }
+
+    // .invoice <@user|id> <amount> [paid|unpaid] [remark...]
+    if (command === 'invoice') {
+        if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
+
+        if (args.length < 2) {
+            return message.reply(
+                `${EMOJIS.WARNING} **Usage:** \`.invoice <@user|user_id> <amount> [paid|unpaid] [remark...]\`\n` +
+                `*Examples:*\n` +
+                `• \`.invoice @user 499 unpaid 1-Month Instagram Access\`\n` +
+                `• \`.invoice 112233445566 999 paid Verified UPI Transfer\``
+            );
+        }
+
+        // Parse target user
+        const userArg = args[0];
+        const match = userArg.match(/^<@!?(\d+)>$/) || userArg.match(/^(\d+)$/);
+        const targetUserId = match ? match[1] : null;
+
+        let targetUser = message.mentions.users.first();
+        if (!targetUser && targetUserId) {
+            try {
+                targetUser = await message.client.users.fetch(targetUserId);
+            } catch (_) {}
+        }
+
+        if (!targetUser) {
+            return message.reply(`${EMOJIS.ERROR} Could not find customer. Please tag the user (\`@user\`) or provide a valid Discord user ID.`);
+        }
+
+        // Parse amount
+        const amount = parseFloat(args[1]);
+        if (isNaN(amount) || amount <= 0) {
+            return message.reply(`${EMOJIS.ERROR} Please enter a valid numerical amount in INR (e.g. \`499\`).`);
+        }
+
+        // Parse status & remark
+        let status = 'unpaid';
+        let remarkStartIdx = 2;
+        if (args[2] && ['paid', 'unpaid'].includes(args[2].toLowerCase())) {
+            status = args[2].toLowerCase();
+            remarkStartIdx = 3;
+        }
+
+        const remark = args.slice(remarkStartIdx).join(' ') || 'InSightX HQ VIP Subscription';
+
+        const loadingMsg = await message.reply(`${EMOJIS.REFRESH} Generating professional box-shaped invoice and dispatching...`);
+
+        try {
+            const result = await executeInvoiceGeneration({
+                targetUser,
+                adminUser: message.author,
+                amount,
+                status,
+                remark,
+                client: message.client
+            });
+
+            const channelNotice = result.dmSent
+                ? `${EMOJIS.SUCCESS} **Invoice #${result.invoiceNumber} successfully created and dispatched to <@${targetUser.id}>'s DM.**`
+                : `${EMOJIS.WARNING} **Invoice #${result.invoiceNumber} created, but could not DM <@${targetUser.id}>** *(User has DMs disabled)*.`;
+
+            await message.reply({
+                content: `${channelNotice}\nAdmin Issuer: <@${message.author.id}> | Customer: <@${targetUser.id}>`,
+                embeds: [result.embed],
+                files: result.files
+            });
+            await loadingMsg.delete().catch(() => {});
+        } catch (err) {
+            console.error('[Prefix Invoice Error]', err);
+            await loadingMsg.edit({
+                content: `${EMOJIS.ERROR} Failed to generate invoice: ${err.message}`
+            }).catch(() => {});
+        }
+        return true;
+    }
+
+    // .giveaway / .gstart / .gend / .greroll
+    if (['giveaway', 'gstart', 'gend', 'greroll'].includes(command)) {
+        if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
+        await handlePrefixGiveaway(message, args, command);
+        return true;
+    }
+
+    // .createkey shortcut
+    if (command === 'createkey') {
+        if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
+        args = ['create', ...args];
+        command = 'key';
+    }
+
+    // .key <subcommand>
+    if (command === 'key') {
+        if (!isAdmin) return message.reply(`${EMOJIS.ERROR} Administrator access required.`);
+        const sub = (args[0] || '').toLowerCase();
+        const target = args[1];
+
+        if (sub === 'create') {
+            let durationDays = 30;
+            let targetDiscordUser = message.mentions.users.first() || null;
+            let notesList = [];
+
+            const remainingArgs = args.slice(1);
+            for (const arg of remainingArgs) {
+                if (arg.startsWith('<@') || /^\d{17,20}$/.test(arg)) {
+                    if (!targetDiscordUser && /^\d{17,20}$/.test(arg)) {
+                        targetDiscordUser = await message.client.users.fetch(arg).catch(() => null);
+                    }
+                } else if (/^(\d+)[dD]?$/.test(arg) || arg.toLowerCase() === 'lifetime') {
+                    durationDays = arg.toLowerCase() === 'lifetime' ? 36500 : parseInt(arg, 10);
+                } else {
+                    notesList.push(arg);
+                }
+            }
+
+            const notes = notesList.join(' ');
+            const planName = durationDays >= 36500 ? 'Lifetime License' : `${durationDays} Days License`;
+
+            const keyData = await createLicenseKey({
+                durationDays,
+                notes: notes || (targetDiscordUser ? `Assigned to <@${targetDiscordUser.id}>` : ''),
+                createdBy: message.author.tag,
+                planName
+            });
+
+            let dmStatus = '';
+            if (targetDiscordUser) {
+                const dmEmbed = createLicenseKeyDmEmbed({
+                    keyCode: keyData.key_code,
+                    durationDays,
+                    planName,
+                    createdBy: message.author.tag
+                });
+                const sent = await sendDiscordDm(message.client, targetDiscordUser.id, dmEmbed);
+                dmStatus = sent
+                    ? `\n📬 **Auto DM:** License key sent directly to <@${targetDiscordUser.id}>!`
+                    : `\n⚠️ **Auto DM:** Could not DM <@${targetDiscordUser.id}> (DMs closed).`;
+            }
+
+            const embed = new EmbedBuilder()
+                .setColor(CONFIG.COLORS.SUCCESS)
+                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Generated (Option A)`)
+                .setDescription(
+                    `New hardware-locked license key created successfully!\n\n` +
+                    `**License Key:**\n` +
+                    `\`\`\`\n${keyData.key_code}\n\`\`\`\n` +
+                    `• **Plan / Validity:** \`${planName}\`\n` +
+                    `• **Hardware Lock:** \`Option A (1 Phone per Key)\`\n` +
+                    `• **Status:** \`Active (Unbound — locks on first login)\`\n` +
+                    (targetDiscordUser ? `• **Assigned User:** <@${targetDiscordUser.id}>\n` : '') +
+                    (notes ? `• **Notes:** ${notes}\n` : '') +
+                    dmStatus
+                )
+                .setFooter({ text: `Created by ${message.author.tag} • Tap & copy key above` })
+                .setTimestamp();
+
+            await logSecurity(message.client, new EmbedBuilder()
+                .setColor(CONFIG.COLORS.SUCCESS)
+                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Created`)
+                .setDescription(`Admin <@${message.author.id}> generated key \`${keyData.key_code}\` (${planName}) for ${targetDiscordUser ? `<@${targetDiscordUser.id}>` : 'unassigned'}.`)
+                .setTimestamp()
+            );
+
+            return message.reply({ embeds: [embed] });
+        }
+
+        if (sub === 'unlock' || sub === 'reset') {
+            if (!target) return message.reply(`${EMOJIS.WARNING} **Usage:** \`.key reset <license_key>\``);
+            const updated = await resetLicenseKeyDevice(target);
+            if (!updated) return message.reply(`${EMOJIS.ERROR} License key not found: \`${target}\``);
+
+            await logSecurity(message.client, new EmbedBuilder()
+                .setColor(CONFIG.COLORS.WARNING)
+                .setTitle(`${EMOJIS.UNLOCK || '🔓'} License Device Lock Cleared`)
+                .setDescription(`Admin <@${message.author.id}> reset device lock for key \`${target.toUpperCase()}\`.`)
+                .setTimestamp()
+            );
+
+            return message.reply(`${EMOJIS.SUCCESS} Device lock cleared for key \`${target.toUpperCase()}\`. The key can now be activated once on a new phone.`);
+        }
+
+        if (sub === 'revoke' || sub === 'ban') {
+            if (!target) return message.reply(`${EMOJIS.WARNING} **Usage:** \`.key revoke <license_key>\``);
+            const updated = await revokeLicenseKey(target);
+            if (!updated) return message.reply(`${EMOJIS.ERROR} License key not found: \`${target}\``);
+
+            return message.reply(`${EMOJIS.SUCCESS} License key \`${target.toUpperCase()}\` has been **revoked**.`);
+        }
+
+        if (sub === 'info') {
+            if (!target) return message.reply(`${EMOJIS.WARNING} **Usage:** \`.key info <license_key>\``);
+            const keyData = await getLicenseKey(target);
+            if (!keyData) return message.reply(`${EMOJIS.ERROR} License key not found: \`${target}\``);
+
+            const statusStr = !keyData.is_active ? '🔴 Revoked' : (keyData.is_used ? '🟢 Bound / Active' : '🟡 Unused (Pending First Activation)');
+            const embed = new EmbedBuilder()
+                .setColor(keyData.is_active ? CONFIG.COLORS.INFO : CONFIG.COLORS.DANGER)
+                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Details: ${keyData.key_code}`)
+                .addFields(
+                    { name: 'Status', value: statusStr, inline: true },
+                    { name: 'Plan', value: keyData.plan_name || `${keyData.duration_days} Days`, inline: true },
+                    { name: 'Hardware Lock', value: 'Option A (1 Phone)', inline: true },
+                    { name: 'Bound Device ID', value: keyData.bound_device_id ? `\`${keyData.bound_device_id}\`` : '*Not yet locked*', inline: true },
+                    { name: 'Device Name', value: keyData.bound_device_name || '*N/A*', inline: true },
+                    { name: 'Created By', value: keyData.created_by || '*Unknown*', inline: true },
+                    { name: 'Activated At', value: keyData.activated_at ? formatDate(keyData.activated_at) : '*Not activated*', inline: true },
+                    { name: 'Expires At', value: keyData.expires_at ? formatDate(keyData.expires_at) : '*Not activated*', inline: true },
+                    { name: 'Notes', value: keyData.notes || '*None*', inline: false }
+                )
+                .setTimestamp();
+
+            return message.reply({ embeds: [embed] });
+        }
+
+        if (sub === 'list') {
+            const limit = parseInt(args[1], 10) || 15;
+            const keys = await listLicenseKeys(limit);
+            if (!keys || keys.length === 0) {
+                return message.reply(`${EMOJIS.INFO} No license keys found in the database.`);
+            }
+
+            const lines = keys.map(k => {
+                const status = !k.is_active ? '🔴' : (k.bound_device_id ? '🔒' : '🟢');
+                return `${status} \`${k.key_code}\` | ${k.plan_name || k.duration_days + 'd'} | ${k.bound_device_id ? 'Locked' : 'Unused'}`;
+            });
+
+            const embed = new EmbedBuilder()
+                .setColor(CONFIG.COLORS.PRIMARY)
+                .setTitle(`${EMOJIS.KEY || '🔑'} License Keys List (${keys.length})`)
+                .setDescription(lines.join('\n'))
+                .setFooter({ text: '🔒 = Locked to Device | 🟢 = Unused | 🔴 = Revoked' })
+                .setTimestamp();
+
+            return message.reply({ embeds: [embed] });
+        }
+
+        return message.reply(`${EMOJIS.KEY || '🔑'} **Usage:** \`.key create [duration] [@user]\` | \`.key info <key>\` | \`.key reset <key>\` | \`.key revoke <key>\` | \`.key list\``);
     }
 
     // .createuser shortcut
@@ -675,7 +852,7 @@ export async function handlePrefixCommand(message) {
             const embed = new EmbedBuilder().setColor(CONFIG.COLORS.SUCCESS).setTitle(`${EMOJIS.OWNER} InSightX HQ Setup Status`)
                 .addFields(
                     { name: 'Database', value: '`ONLINE`', inline: true },
-                    { name: 'Plans', value: '`6 Standard Plans (₹199 to ₹1,999)`', inline: true },
+                    { name: 'Plans', value: '`7 Standard Plans (₹99 to ₹1,999)`', inline: true },
                     { name: 'Auth', value: '`Supabase Direct Credentials`', inline: true }
                 );
             return message.reply({ embeds: [embed] });

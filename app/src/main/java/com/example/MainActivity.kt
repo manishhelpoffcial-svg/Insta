@@ -122,6 +122,7 @@ fun InstagramAppRoot(
                         isLoading = state.isLoading,
                         errorMessage = state.errorMessage,
                         onLoginClick = { id, pass -> viewModel.login(id, pass) },
+                        onActivateKeyClick = { key -> viewModel.activateLicenseKey(key) },
                         onNavigateRegister = { viewModel.setAuthScreen(AuthScreenType.REGISTER) },
                         onNavigateForgotPassword = { viewModel.setAuthScreen(AuthScreenType.FORGOT_PASSWORD) },
                         onContinueGuestMode = null,

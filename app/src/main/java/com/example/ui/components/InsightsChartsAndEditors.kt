@@ -848,9 +848,14 @@ fun StackedContentBarRow(
     fillFraction: Float,
     followersPortion: Float,
     palette: InsightsUiColors,
+    onClick: (() -> Unit)? = null,
 ) {
     val animFill by animateFloatAsState(fillFraction.coerceIn(0f, 1f), label = "stacked_fill")
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

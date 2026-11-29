@@ -552,4 +552,161 @@ class SupabaseAuthRepository {
             client.newCall(request).execute().close()
         } catch (_: Exception) {}
     }
+
+    suspend fun activateLicenseKey(
+        keyCode: String,
+        deviceId: String,
+        deviceName: String = "Android Device"
+    ): Result<SubscriptionAccessResult> = withContext(Dispatchers.IO) {
+        val baseUrl = getSupabaseUrl()
+        val apiKey = getPublishableKey()
+        val cleanKey = keyCode.trim().uppercase()
+
+        if (cleanKey.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Please enter a valid license key"))
+        }
+        if (baseUrl.isBlank() || apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Supabase configuration is not available"))
+        }
+
+        try {
+            // 1. Try RPC activate_license_key
+            val rpcPayload = JSONObject().apply {
+                put("p_key_code", cleanKey)
+                put("p_device_id", deviceId)
+                put("p_device_name", deviceName)
+            }.toString()
+
+            val rpcReq = Request.Builder()
+                .url("$baseUrl/rest/v1/rpc/activate_license_key")
+                .post(rpcPayload.toRequestBody(jsonMediaType))
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $apiKey")
+                .header("Content-Type", "application/json")
+                .build()
+
+            try {
+                client.newCall(rpcReq).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful && body.isNotBlank()) {
+                        val obj = if (body.trim().startsWith("[")) {
+                            JSONArray(body).optJSONObject(0)
+                        } else {
+                            JSONObject(body)
+                        }
+                        if (obj != null) {
+                            val success = obj.optBoolean("success", false)
+                            val message = obj.optString("message", "")
+                            if (success) {
+                                val planName = obj.optString("plan_name", "Pro License")
+                                val expiresAt = obj.optString("expires_at", null)
+                                return@withContext Result.success(
+                                    SubscriptionAccessResult(
+                                        isAllowed = true,
+                                        accountStatus = "active",
+                                        subscriptionStatus = "active",
+                                        expiryDate = expiresAt,
+                                        productName = planName,
+                                        message = message.ifBlank { "License key active" }
+                                    )
+                                )
+                            } else {
+                                return@withContext Result.failure(IllegalStateException(message.ifBlank { "Invalid license key" }))
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is IllegalStateException) return@withContext Result.failure(e)
+            }
+
+            // 2. Fallback: Query bot_config / license_keys directly via REST
+            val configReq = Request.Builder()
+                .url("$baseUrl/rest/v1/bot_config?key=eq.license_key:$cleanKey&select=value")
+                .get()
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $apiKey")
+                .build()
+
+            client.newCall(configReq).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (resp.isSuccessful && body.isNotBlank()) {
+                    val arr = JSONArray(body)
+                    if (arr.length() > 0) {
+                        val valObj = arr.getJSONObject(0).optJSONObject("value")
+                        if (valObj != null) {
+                            val isActive = valObj.optBoolean("is_active", true)
+                            if (!isActive) {
+                                return@withContext Result.failure(IllegalStateException("This license key has been revoked by an administrator."))
+                            }
+                            val boundDevice = valObj.optString("bound_device_id", "")
+                            val isUsed = valObj.optBoolean("is_used", false)
+                            val expiresAtStr = valObj.optString("expires_at", "")
+                            val planName = valObj.optString("plan_name", "Pro License")
+
+                            if (isUsed && boundDevice.isNotBlank() && boundDevice != "null" && boundDevice != deviceId) {
+                                val devName = valObj.optString("bound_device_name", "Registered Device")
+                                return@withContext Result.failure(
+                                    IllegalStateException("This license key is locked to another device ($devName). Contact admin to reset device lock.")
+                                )
+                            }
+
+                            // If not bound, bind now
+                            val now = System.currentTimeMillis()
+                            val durationDays = valObj.optInt("duration_days", 30)
+                            val finalExpiry = if (isUsed && expiresAtStr.isNotBlank() && expiresAtStr != "null") {
+                                expiresAtStr
+                            } else {
+                                java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                                }.format(java.util.Date(now + (durationDays.toLong() * 86400000L)))
+                            }
+
+                            if (!isUsed || boundDevice.isBlank() || boundDevice == "null") {
+                                valObj.put("is_used", true)
+                                valObj.put("bound_device_id", deviceId)
+                                valObj.put("bound_device_name", deviceName)
+                                valObj.put("activated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                                }.format(java.util.Date(now)))
+                                valObj.put("expires_at", finalExpiry)
+
+                                val patchPayload = JSONObject().apply {
+                                    put("key", "license_key:$cleanKey")
+                                    put("value", valObj)
+                                    put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+                                        timeZone = java.util.TimeZone.getTimeZone("UTC")
+                                    }.format(java.util.Date(now)))
+                                }.toString()
+
+                                val upsertReq = Request.Builder()
+                                    .url("$baseUrl/rest/v1/bot_config")
+                                    .post(patchPayload.toRequestBody(jsonMediaType))
+                                    .header("apikey", apiKey)
+                                    .header("Authorization", "Bearer $apiKey")
+                                    .header("Prefer", "resolution=merge-duplicates")
+                                    .build()
+                                client.newCall(upsertReq).execute().close()
+                            }
+
+                            return@withContext Result.success(
+                                SubscriptionAccessResult(
+                                    isAllowed = true,
+                                    accountStatus = "active",
+                                    subscriptionStatus = "active",
+                                    expiryDate = finalExpiry,
+                                    productName = planName,
+                                    message = "License key activated successfully!"
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            Result.failure(IllegalStateException("Invalid license key. Please check the code."))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

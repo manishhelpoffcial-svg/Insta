@@ -208,6 +208,41 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
         _authUiState.value = AuthUiState.Unauthenticated(screen = screen)
     }
 
+    fun activateLicenseKey(keyCode: String) {
+        val currentScreen = (_authUiState.value as? AuthUiState.Unauthenticated)?.screen ?: AuthScreenType.LOGIN
+        _authUiState.value = AuthUiState.Unauthenticated(screen = currentScreen, isLoading = true)
+
+        viewModelScope.launch {
+            val deviceId = storage.getOrCreateDeviceId()
+            val result = supabaseAuthRepository.activateLicenseKey(keyCode, deviceId)
+            if (result.isFailure) {
+                val err = result.exceptionOrNull()?.message ?: "License activation failed. Please check your key."
+                _authUiState.value = AuthUiState.Unauthenticated(screen = currentScreen, isLoading = false, errorMessage = err)
+                return@launch
+            }
+
+            val access = result.getOrThrow()
+            val cleanKey = keyCode.trim().uppercase()
+            val session = AuthSession(
+                userId = "lic_${cleanKey.lowercase().replace("-", "")}",
+                email = "$cleanKey@license.insightx",
+                username = "License User",
+                accessToken = "lic_token_$cleanKey",
+                refreshToken = "lic_refresh_$cleanKey",
+                expiresAt = System.currentTimeMillis() + (86400000L * 365)
+            )
+
+            storage.saveAuthSession(session)
+            storage.saveSubscriptionAccess(access)
+
+            if (access.isAllowed) {
+                _authUiState.value = AuthUiState.Authenticated(session)
+            } else {
+                _authUiState.value = AuthUiState.AccessGated(access)
+            }
+        }
+    }
+
     fun login(identifier: String, pass: String) {
         val currentScreen = (_authUiState.value as? AuthUiState.Unauthenticated)?.screen ?: AuthScreenType.LOGIN
         _authUiState.value = AuthUiState.Unauthenticated(screen = currentScreen, isLoading = true)

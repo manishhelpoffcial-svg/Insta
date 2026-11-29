@@ -20,7 +20,18 @@ try:
         else:
             new_data.append((255, 255, 255, lum))
     im.putdata(new_data)
+    
+    # Crop tightly to the bounding box of the non-transparent pixels (removes outer black canvas)
+    bbox = im.getbbox()
+    if bbox:
+        pad = 4
+        left = max(0, bbox[0] - pad)
+        upper = max(0, bbox[1] - pad)
+        right = min(im.width, bbox[2] + pad)
+        lower = min(im.height, bbox[3] + pad)
+        im = im.crop((left, upper, right, lower))
+
     im.save(dest, 'PNG')
-    print(f"Successfully generated {dest} ({im.size[0]}x{im.size[1]})")
+    print(f"Successfully generated cropped logo {dest} ({im.size[0]}x{im.size[1]})")
 except Exception as e:
     print(f"Error converting logo: {e}")

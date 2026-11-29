@@ -53,6 +53,35 @@ export const EMOJIS = {
     LOGS: '<:ix_logs:1574679496391532605>',
     SUPPORT: '<:ix_support:1574679599743373442>',
     TICKET: '<:ix_ticket:1574679610694696971>',
+
+    // Newly added customer emojis
+    BANK: '<:ix_bank:1576580622737211515>',
+    CLAIM: '<:ix_claim:1576580627594088619>',
+    CRYPTO: '<:ix_crypto:1576580632442835164>',
+    GIFT: '<:ix_gift:1576580638692348095>',
+    GIVEAWAY: '<:ix_giveaway:1576580643716993074>',
+    INVOICE: '<:ix_invoice:1576580648125202542>',
+    LOCK: '<:ix_lock:1576580653204373505>',
+    PAYPAL: '<:ix_paypal:1576580657730031789>',
+    PAYTM: '<:ix_paytm:1576580662138507387>',
+    PHONEPE: '<:ix_phonepe:1576580666861158520>',
+    RECEIPT: '<:ix_receipt:1576580671365714081>',
+    STAR: '<:ix_star:1576580675971326216>',
+    TROPHY: '<:ix_trophy:1576580681801408532>',
+    UNLOCK: '<:ix_unlock:1576580687467646976>',
+    USDT: '<:ix_usdt:1576580703980626061>',
+    WINNER: '<:ix_winner:1576580710041526426>',
+    KEY: '<:ix_unlock:1576580687467646976>',
 };
+
+/**
+ * Extracts snowflake ID from custom emoji string, or returns input as-is.
+ * E.g., '<:ix_ticket:1574679610694696971>' -> '1574679610694696971'
+ */
+export function getEmojiId(emojiTag) {
+    if (!emojiTag) return null;
+    const match = emojiTag.match(/:(\d+)>$/);
+    return match ? match[1] : emojiTag;
+}
 
 export default EMOJIS;
