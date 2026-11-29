@@ -273,9 +273,14 @@ class SupabaseAuthRepository {
     }
 
     /**
-     * Verifies whether the account exists, is active, and has an unexpired subscription.
+     * Verifies whether the account exists, is active, has an unexpired subscription,
+     * and checks device lock if deviceId is provided.
      */
-    suspend fun verifyUserAccess(userId: String, accessToken: String): Result<SubscriptionAccessResult> = withContext(Dispatchers.IO) {
+    suspend fun verifyUserAccess(
+        userId: String,
+        accessToken: String,
+        deviceId: String? = null,
+    ): Result<SubscriptionAccessResult> = withContext(Dispatchers.IO) {
         val baseUrl = getSupabaseUrl()
         val apiKey = getPublishableKey()
 
@@ -284,12 +289,16 @@ class SupabaseAuthRepository {
         }
 
         try {
+            val rpcEndpoint = if (!deviceId.isNullOrBlank()) "verify_user_access_with_device" else "verify_user_access"
             val payload = JSONObject().apply {
                 put("p_user_id", userId)
+                if (!deviceId.isNullOrBlank()) {
+                    put("p_device_id", deviceId)
+                }
             }.toString()
 
             val request = Request.Builder()
-                .url("$baseUrl/rest/v1/rpc/verify_user_access")
+                .url("$baseUrl/rest/v1/rpc/$rpcEndpoint")
                 .post(payload.toRequestBody(jsonMediaType))
                 .header("apikey", apiKey)
                 .header("Authorization", "Bearer $accessToken")
@@ -299,6 +308,9 @@ class SupabaseAuthRepository {
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
+                    if (!deviceId.isNullOrBlank()) {
+                        return@withContext verifyUserAccess(userId, accessToken, null)
+                    }
                     return@withContext Result.failure(RuntimeException("Verification check failed (${response.code})"))
                 }
 
@@ -408,8 +420,48 @@ class SupabaseAuthRepository {
         }
 
         try {
+            // 1. Primary: Call dedicated stored procedure lock_user_device(p_user_id, p_device_id)
+            val rpcPayload = JSONObject().apply {
+                put("p_user_id", userId)
+                put("p_device_id", deviceId)
+            }.toString()
+
+            val rpcReq = Request.Builder()
+                .url("$baseUrl/rest/v1/rpc/lock_user_device")
+                .post(rpcPayload.toRequestBody(jsonMediaType))
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $accessToken")
+                .header("Content-Type", "application/json")
+                .build()
+
+            var rpcHandled = false
+            try {
+                client.newCall(rpcReq).execute().use { rpcResp ->
+                    val rpcBody = rpcResp.body?.string().orEmpty()
+                    if (rpcResp.isSuccessful && rpcBody.isNotBlank()) {
+                        val arr = JSONArray(rpcBody)
+                        if (arr.length() > 0) {
+                            val obj = arr.getJSONObject(0)
+                            val success = obj.optBoolean("success", false)
+                            val message = obj.optString("message", "Account is locked to another device. Cannot login on multiple devices.")
+                            if (!success) {
+                                return@withContext Result.failure(IllegalStateException(message))
+                            }
+                            rpcHandled = true
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is IllegalStateException) return@withContext Result.failure(e)
+            }
+
+            if (rpcHandled) {
+                return@withContext Result.success(Unit)
+            }
+
+            // 2. Direct database query check on locked_device_id in public.profiles
             val getReq = Request.Builder()
-                .url("$baseUrl/rest/v1/profiles?id=eq.$userId&select=device_id")
+                .url("$baseUrl/rest/v1/profiles?id=eq.$userId&select=locked_device_id,is_device_locked")
                 .get()
                 .header("apikey", apiKey)
                 .header("Authorization", "Bearer $accessToken")
@@ -417,43 +469,43 @@ class SupabaseAuthRepository {
 
             client.newCall(getReq).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    // Column may not exist yet in older Supabase schemas; do not block valid users
-                    if (resp.code == 400 || body.contains("device_id", ignoreCase = true)) {
-                        return@withContext Result.success(Unit)
+                if (resp.isSuccessful && body.isNotBlank()) {
+                    val arr = JSONArray(body)
+                    if (arr.length() > 0) {
+                        val row = arr.getJSONObject(0)
+                        val lockedDevice = row.optString("locked_device_id", "").trim()
+                        val isLocked = row.optBoolean("is_device_locked", false)
+                        if (isLocked && lockedDevice.isNotBlank() && lockedDevice != "null" && lockedDevice != deviceId) {
+                            return@withContext Result.failure(
+                                IllegalStateException("Account is locked to another device. Cannot login on multiple devices.")
+                            )
+                        }
+                        if (lockedDevice.isBlank() || lockedDevice == "null") {
+                            // Bind device
+                            val patchPayload = JSONObject().apply {
+                                put("locked_device_id", deviceId)
+                                put("is_device_locked", true)
+                            }.toString()
+                            val patchReq = Request.Builder()
+                                .url("$baseUrl/rest/v1/profiles?id=eq.$userId")
+                                .patch(patchPayload.toRequestBody(jsonMediaType))
+                                .header("apikey", apiKey)
+                                .header("Authorization", "Bearer $accessToken")
+                                .header("Content-Type", "application/json")
+                                .build()
+                            client.newCall(patchReq).execute().close()
+                        }
                     }
-                    return@withContext Result.success(Unit)
-                }
-                val arr = JSONArray(body)
-                val lockedDevice = if (arr.length() > 0) {
-                    arr.getJSONObject(0).optString("device_id", "").trim()
-                } else ""
-
-                if (lockedDevice.isNotBlank() && lockedDevice != "null") {
-                    if (lockedDevice != deviceId) {
-                        return@withContext Result.failure(
-                            IllegalStateException("This account is locked to another device.")
-                        )
-                    }
-                    return@withContext Result.success(Unit)
                 }
             }
 
-            // Not yet bound -> bind to this device
-            val patchPayload = JSONObject().apply {
-                put("device_id", deviceId)
-            }.toString()
-            val patchReq = Request.Builder()
-                .url("$baseUrl/rest/v1/profiles?id=eq.$userId")
-                .patch(patchPayload.toRequestBody(jsonMediaType))
-                .header("apikey", apiKey)
-                .header("Authorization", "Bearer $accessToken")
-                .header("Content-Type", "application/json")
-                .build()
-            client.newCall(patchReq).execute().close()
             Result.success(Unit)
-        } catch (_: Exception) {
-            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is IllegalStateException) {
+                Result.failure(e)
+            } else {
+                Result.success(Unit)
+            }
         }
     }
 

@@ -151,6 +151,7 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
             var verifyResult = supabaseAuthRepository.verifyUserAccess(
                 userId = activeSession.userId,
                 accessToken = activeSession.accessToken,
+                deviceId = deviceId,
             )
 
             // Retry once after token refresh if verification failed (e.g. 401 expired token)
@@ -162,6 +163,7 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
                     verifyResult = supabaseAuthRepository.verifyUserAccess(
                         userId = activeSession.userId,
                         accessToken = activeSession.accessToken,
+                        deviceId = deviceId,
                     )
                 }
             }
@@ -244,9 +246,22 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
 
-            val verifyResult = supabaseAuthRepository.verifyUserAccess(session.userId, session.accessToken)
+            val verifyResult = supabaseAuthRepository.verifyUserAccess(
+                userId = session.userId,
+                accessToken = session.accessToken,
+                deviceId = deviceId,
+            )
             if (verifyResult.isSuccess) {
                 val access = verifyResult.getOrThrow()
+                if (!access.isAllowed && access.message.contains("locked to another device", ignoreCase = true)) {
+                    storage.clearAuthSession()
+                    _authUiState.value = AuthUiState.Unauthenticated(
+                        screen = currentScreen,
+                        isLoading = false,
+                        errorMessage = access.message,
+                    )
+                    return@launch
+                }
                 storage.saveSubscriptionAccess(access)
                 if (access.isAllowed) {
                     _authUiState.value = AuthUiState.Authenticated(session)
