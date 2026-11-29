@@ -50,7 +50,7 @@ export async function buildCustomerProfileEmbed(discordUserId) {
         .addFields(
             { name: `${EMOJIS.USER} Username`, value: `\`@${profile.username}\``, inline: true },
             { name: `${EMOJIS.SECURITY} Status`, value: `\`${profile.account_status.toUpperCase()}\``, inline: true },
-            { name: '📅 Member Since', value: formatDate(profile.created_at), inline: true },
+            { name: `${EMOJIS.CALENDAR} Member Since`, value: formatDate(profile.created_at), inline: true },
             {
                 name: `${EMOJIS.INSTAGRAM} Product`,
                 value: activeSub ? `\`${activeSub.products?.product_name || 'Insight Editor'}\`` : '`None`',

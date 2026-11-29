@@ -264,7 +264,7 @@ export async function handlePrefixCommand(message) {
 
         const embed = new EmbedBuilder()
             .setColor(CONFIG.COLORS.INFO)
-            .setTitle(`${EMOJIS.UPI || '⚡'} Instant UPI Payment — ${formatCurrency(amount)}`)
+            .setTitle(`${EMOJIS.UPI} Instant UPI Payment — ${formatCurrency(amount)}`)
             .setDescription(
                 `Please scan the QR code below or use the payment details to complete your UPI transfer.\n\n` +
                 `**Payment Instructions:**\n` +
@@ -273,11 +273,11 @@ export async function handlePrefixCommand(message) {
                 `3. **IMPORTANT:** Copy & paste the **Customer Remark** below into your UPI app's Note/Remark field!`
             )
             .addFields(
-                { name: `${EMOJIS.UPI || '⚡'} Merchant UPI ID`, value: `\`${CONFIG.UPI_ID}\``, inline: true },
-                { name: '👤 Payee Name', value: `\`${CONFIG.MERCHANT_NAME}\``, inline: true },
-                { name: `${EMOJIS.RUPEE || '💰'} Exact Amount`, value: `**${formatCurrency(amount)}**`, inline: true },
-                { name: '💬 Customer Remark (Add in UPI note)', value: `\`\`\`\n${customRemark}\n\`\`\``, inline: false },
-                { name: '🔗 Direct UPI Link', value: `[Tap to Pay via UPI App](${upiLink})`, inline: false }
+                { name: `${EMOJIS.UPI} Merchant UPI ID`, value: `\`${CONFIG.UPI_ID}\``, inline: true },
+                { name: `${EMOJIS.USER} Payee Name`, value: `\`${CONFIG.MERCHANT_NAME}\``, inline: true },
+                { name: `${EMOJIS.MONEY} Exact Amount`, value: `**${formatCurrency(amount)}**`, inline: true },
+                { name: `${EMOJIS.CHAT} Customer Remark (Add in UPI note)`, value: `\`\`\`\n${customRemark}\n\`\`\``, inline: false },
+                { name: `${EMOJIS.LINK} Direct UPI Link`, value: `[Tap to Pay via UPI App](${upiLink})`, inline: false }
             )
             .setImage(qrUrl)
             .setFooter({ text: 'InSightX HQ • Take a screenshot after payment and send it here' })
@@ -499,7 +499,7 @@ export async function handlePrefixCommand(message) {
 
             const embed = new EmbedBuilder()
                 .setColor(CONFIG.COLORS.SUCCESS)
-                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Generated (Option A)`)
+                .setTitle(`${EMOJIS.KEY} License Key Generated (Option A)`)
                 .setDescription(
                     `New hardware-locked license key created successfully!\n\n` +
                     `**License Key:**\n` +
@@ -516,7 +516,7 @@ export async function handlePrefixCommand(message) {
 
             await logSecurity(message.client, new EmbedBuilder()
                 .setColor(CONFIG.COLORS.SUCCESS)
-                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Created`)
+                .setTitle(`${EMOJIS.KEY} License Key Created`)
                 .setDescription(`Admin <@${message.author.id}> generated key \`${keyData.key_code}\` (${planName}) for ${targetDiscordUser ? `<@${targetDiscordUser.id}>` : 'unassigned'}.`)
                 .setTimestamp()
             );
@@ -531,7 +531,7 @@ export async function handlePrefixCommand(message) {
 
             await logSecurity(message.client, new EmbedBuilder()
                 .setColor(CONFIG.COLORS.WARNING)
-                .setTitle(`${EMOJIS.UNLOCK || '🔓'} License Device Lock Cleared`)
+                .setTitle(`${EMOJIS.UNLOCK} License Device Lock Cleared`)
                 .setDescription(`Admin <@${message.author.id}> reset device lock for key \`${target.toUpperCase()}\`.`)
                 .setTimestamp()
             );
@@ -552,10 +552,10 @@ export async function handlePrefixCommand(message) {
             const keyData = await getLicenseKey(target);
             if (!keyData) return message.reply(`${EMOJIS.ERROR} License key not found: \`${target}\``);
 
-            const statusStr = !keyData.is_active ? '🔴 Revoked' : (keyData.is_used ? '🟢 Bound / Active' : '🟡 Unused (Pending First Activation)');
+            const statusStr = !keyData.is_active ? `${EMOJIS.EXPIRED} Revoked` : (keyData.is_used ? `${EMOJIS.LOCK} Bound / Active` : `${EMOJIS.AWAITING} Unused (Pending First Activation)`);
             const embed = new EmbedBuilder()
                 .setColor(keyData.is_active ? CONFIG.COLORS.INFO : CONFIG.COLORS.DANGER)
-                .setTitle(`${EMOJIS.KEY || '🔑'} License Key Details: ${keyData.key_code}`)
+                .setTitle(`${EMOJIS.KEY} License Key Details: ${keyData.key_code}`)
                 .addFields(
                     { name: 'Status', value: statusStr, inline: true },
                     { name: 'Plan', value: keyData.plan_name || `${keyData.duration_days} Days`, inline: true },
@@ -580,21 +580,21 @@ export async function handlePrefixCommand(message) {
             }
 
             const lines = keys.map(k => {
-                const status = !k.is_active ? '🔴' : (k.bound_device_id ? '🔒' : '🟢');
+                const status = !k.is_active ? EMOJIS.EXPIRED : (k.bound_device_id ? EMOJIS.LOCK : EMOJIS.ONLINE);
                 return `${status} \`${k.key_code}\` | ${k.plan_name || k.duration_days + 'd'} | ${k.bound_device_id ? 'Locked' : 'Unused'}`;
             });
 
             const embed = new EmbedBuilder()
                 .setColor(CONFIG.COLORS.PRIMARY)
-                .setTitle(`${EMOJIS.KEY || '🔑'} License Keys List (${keys.length})`)
+                .setTitle(`${EMOJIS.KEY} License Keys List (${keys.length})`)
                 .setDescription(lines.join('\n'))
-                .setFooter({ text: '🔒 = Locked to Device | 🟢 = Unused | 🔴 = Revoked' })
+                .setFooter({ text: 'Locked = Bound to Device | Online = Unused | Expired = Revoked' })
                 .setTimestamp();
 
             return message.reply({ embeds: [embed] });
         }
 
-        return message.reply(`${EMOJIS.KEY || '🔑'} **Usage:** \`.key create [duration] [@user]\` | \`.key info <key>\` | \`.key reset <key>\` | \`.key revoke <key>\` | \`.key list\``);
+        return message.reply(`${EMOJIS.KEY} **Usage:** \`.key create [duration] [@user]\` | \`.key info <key>\` | \`.key reset <key>\` | \`.key revoke <key>\` | \`.key list\``);
     }
 
     // .createuser shortcut (deprecated - points to .key create)
@@ -913,7 +913,7 @@ export async function handlePrefixCommand(message) {
 
             const receiptEmbed = new EmbedBuilder()
                 .setColor(CONFIG.COLORS.SUCCESS)
-                .setTitle(`${EMOJIS.RECEIPT || '🧾'} Payment Received & Verified`)
+                .setTitle(`${EMOJIS.RECEIPT} Payment Received & Verified`)
                 .setDescription(
                     `Payment of **${formatCurrency(amountNum)}** has been recorded and verified!\n` +
                     `Hardware-locked Option A License Key provisioned and delivered.`
@@ -925,14 +925,14 @@ export async function handlePrefixCommand(message) {
                     { name: 'License Key', value: `\`\`\`\n${keyData.key_code}\n\`\`\``, inline: false },
                     { name: 'Payment Reference', value: `\`${paymentRef}\``, inline: true },
                     { name: 'Verified By', value: `<@${message.author.id}>`, inline: true },
-                    { name: 'DM Status', value: sent ? '📬 Direct Message Delivered' : '⚠️ DM failed (DMs closed)', inline: true }
+                    { name: 'DM Status', value: sent ? `${EMOJIS.SUCCESS} Direct Message Delivered` : `${EMOJIS.WARNING} DM failed (DMs closed)`, inline: true }
                 )
                 .setFooter({ text: 'InSightX HQ • Payment Audit System' })
                 .setTimestamp();
 
             await logSecurity(message.client, new EmbedBuilder()
                 .setColor(CONFIG.COLORS.SUCCESS)
-                .setTitle(`${EMOJIS.RECEIPT || '🧾'} Payment Received via Admin Command`)
+                .setTitle(`${EMOJIS.RECEIPT} Payment Received via Admin Command`)
                 .setDescription(`Admin <@${message.author.id}> verified payment of **${formatCurrency(amountNum)}** from <@${targetDiscordUser.id}>. Key: \`${keyData.key_code}\``)
                 .setTimestamp()
             );

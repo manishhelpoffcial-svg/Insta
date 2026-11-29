@@ -1,10 +1,11 @@
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import { isAdministrator } from './approve_payment.js';
+import { EMOJIS } from '../../utils/emojis.js';
 
 export async function handleRejectPaymentButton(interaction) {
     if (!isAdministrator(interaction.member)) {
         return interaction.reply({
-            content: '❌ You do not have permission to reject payments.',
+            content: `${EMOJIS.ERROR} You do not have permission to reject payments.`,
             ephemeral: true
         });
     }

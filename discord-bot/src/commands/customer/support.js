@@ -134,7 +134,7 @@ export async function execute(interaction) {
             const ticket = await addTicketMessage(num, interaction.user.id, interaction.user.username, isStaff, msg);
 
             return await interaction.editReply({
-                content: `✅ Reply submitted to **Ticket #${num}** (${isStaff ? 'Staff Response' : 'User Response'}).`
+                content: `${EMOJIS.SUCCESS} Reply submitted to **Ticket #${num}** (${isStaff ? 'Staff Response' : 'User Response'}).`
             });
         }
 
@@ -146,7 +146,7 @@ export async function execute(interaction) {
                 .eq('ticket_number', num);
 
             if (error) throw error;
-            return await interaction.editReply({ content: `🔒 Ticket **#${num}** has been marked as **CLOSED**.` });
+            return await interaction.editReply({ content: `${EMOJIS.LOCK} Ticket **#${num}** has been marked as **CLOSED**.` });
         }
 
         if (sub === 'reopen') {
@@ -157,7 +157,7 @@ export async function execute(interaction) {
                 .eq('ticket_number', num);
 
             if (error) throw error;
-            return await interaction.editReply({ content: `🔓 Ticket **#${num}** has been marked as **REOPENED**.` });
+            return await interaction.editReply({ content: `${EMOJIS.UNLOCK} Ticket **#${num}** has been marked as **REOPENED**.` });
         }
 
         if (sub === 'assign') {
@@ -170,7 +170,7 @@ export async function execute(interaction) {
                 .eq('ticket_number', num);
 
             if (error) throw error;
-            return await interaction.editReply({ content: `👤 Ticket **#${num}** assigned to <@${staff.id}>.` });
+            return await interaction.editReply({ content: `${EMOJIS.USER} Ticket **#${num}** assigned to <@${staff.id}>.` });
         }
 
         if (sub === 'list') {
@@ -188,12 +188,12 @@ export async function execute(interaction) {
             const { data: tickets } = await query;
 
             if (!tickets || tickets.length === 0) {
-                return await interaction.editReply({ content: '📭 No support tickets found matching criteria.' });
+                return await interaction.editReply({ content: `${EMOJIS.NOTE} No support tickets found matching criteria.` });
             }
 
             const embed = new EmbedBuilder()
                 .setColor(CONFIG.COLORS.INFO)
-                .setTitle('🎫 Support Tickets Queue')
+                .setTitle(`${EMOJIS.TICKET} Support Tickets Queue`)
                 .setDescription(
                     tickets.map(t =>
                         `**#${t.ticket_number}** — \`${t.status.toUpperCase()}\` — **${t.subject}** (<@${t.discord_user_id}> | ${formatDate(t.created_at)})`

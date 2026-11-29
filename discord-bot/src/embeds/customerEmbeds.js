@@ -47,10 +47,10 @@ export function createPaymentEmbed({ productName, planName, durationDays, amount
             { name: `${EMOJIS.EXPIRY} Duration`, value: `\`${durationDays} Days\` (${planName})`, inline: true },
             { name: `${EMOJIS.RUPEE} Total Amount`, value: `**${formatCurrency(amount)}**`, inline: true },
             { name: `${EMOJIS.TRANSACTION} Payment Reference`, value: `\`${reference}\``, inline: true },
-            { name: `💬 Custom Remark`, value: `\`${customRemark}\``, inline: true },
+            { name: `${EMOJIS.CHAT} Custom Remark`, value: `\`${customRemark}\``, inline: true },
             { name: `${EMOJIS.UPI} Merchant UPI ID`, value: `\`${CONFIG.UPI_ID}\``, inline: true },
             { name: `${EMOJIS.OWNER} Payee Name`, value: `\`${CONFIG.MERCHANT_NAME}\``, inline: false },
-            { name: `🔗 UPI Payment Link`, value: `\`\`\`\n${upiLink}\n\`\`\``, inline: false }
+            { name: `${EMOJIS.LINK} UPI Payment Link`, value: `\`\`\`\n${upiLink}\n\`\`\``, inline: false }
         )
         .setImage(qrUrl)
         .setFooter({ text: 'Important: Keep the custom remark unchanged in your UPI payment note' })
@@ -131,16 +131,16 @@ export function createUserCredentialsDmEmbed({ username, password, createdBy = '
 export function createLicenseKeyDmEmbed({ keyCode, durationDays, planName, createdBy = 'Staff' }) {
     return new EmbedBuilder()
         .setColor(CONFIG.COLORS.SUCCESS)
-        .setTitle(`${EMOJIS.KEY || '🔑'} Welcome to InSightX HQ — Your License Key`)
+        .setTitle(`${EMOJIS.KEY} Welcome to InSightX HQ — Your License Key`)
         .setDescription(
             `A new license key has been generated for you by **${createdBy}**!\n\n` +
             `**Your License Key** *(tap spoiler to reveal)*:\n` +
-            `• ${EMOJIS.KEY || '🔑'} **Key**: ||\`${keyCode}\`||\n` +
+            `• ${EMOJIS.KEY} **Key**: ||\`${keyCode}\`||\n` +
             `• ${EMOJIS.EXPIRY} **Plan / Validity**: **${planName || (durationDays >= 36500 ? 'Lifetime Access' : `${durationDays} Days`)}**\n` +
-            `• ${EMOJIS.LOCK || '🔒'} **Device Lock**: **Option A — 1 Phone Lock** (Locks to your phone on first activation)\n\n` +
+            `• ${EMOJIS.LOCK} **Device Lock**: **Option A — 1 Phone Lock** (Locks to your phone on first activation)\n\n` +
             `**How to Activate:**\n` +
             `1. Download & open the **InSightX** app on your phone.\n` +
-            `2. On the login screen, choose **Activate with Key** (or enter your key in the license field).\n` +
+            `2. On the login screen, enter your license key in the key field.\n` +
             `3. Paste your license key: \`${keyCode}\`.\n` +
             `4. Your device will be locked and activated instantly!\n\n` +
             `${EMOJIS.SECURITY} *Keep your license key confidential. Each key is locked to exactly 1 device.*`

@@ -116,7 +116,7 @@ export function createHelpEmbed(category = 'overview') {
                 {
                     name: `${EMOJIS.UPI} Checkout & Subscriptions`,
                     value:
-                        `${EMOJIS.UPI || '⚡'} \`.upi <amount> [remark]\` — Generate dynamic UPI payment QR with customer remark\n` +
+                        `${EMOJIS.UPI} \`.upi <amount> [remark]\` — Generate dynamic UPI payment QR with customer remark\n` +
                         `${EMOJIS.PREMIUM} \`.plans\` — View all subscription plans & pricing *(alias: \`.pricing\`)*\n` +
                         `${EMOJIS.PLAN} \`.purchase\` — Browse products & plans and pay via UPI *(alias: \`.buy\`)*\n` +
                         `${EMOJIS.SUBSCRIPTION} \`.subscription\` — View your active plan & days remaining *(alias: \`.expiry\`)*\n` +
@@ -202,11 +202,11 @@ export function createAdminHelpEmbed(category = 'overview') {
 
     if (category === 'accounts') {
         return embed
-            .setTitle(`${EMOJIS.KEY || '🔑'} InSightX HQ — Option A License Keys & Hardware Controls`)
+            .setTitle(`${EMOJIS.KEY} InSightX HQ — Option A License Keys & Hardware Controls`)
             .setDescription(`Manage 1-phone hardware locked license keys and device controls:`)
             .addFields(
                 {
-                    name: `${EMOJIS.KEY || '🔑'} Option A License Keys (1 Phone Lock)`,
+                    name: `${EMOJIS.KEY} Option A License Keys (1 Phone Lock)`,
                     value:
                         `• \`.key create [duration] [@user] [notes]\` — Generate Option A license key (e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
                         `• \`.key info <key>\` — Inspect status, bound hardware device ID & activation date\n` +
@@ -319,7 +319,7 @@ export function createAdminHelpEmbed(category = 'overview') {
         .setDescription(
             `Welcome to the **InSightX HQ Staff Control Center** ${EMOJIS.SECURITY}!\n` +
             `All administrative commands use the **\`.\` prefix**. Pick a category below to explore available tools:\n\n` +
-            `${EMOJIS.KEY || '🔑'} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
+            `${EMOJIS.KEY} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
             `${EMOJIS.PAYMENT} **Payments & UPI** — \`.upi <amount>\`, \`.payment received\`, \`.payment pending\`, \`.payment approve\`, \`.payment reject\`\n` +
             `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user info\`, \`.user unlock-device\`, \`.user ban\`\n` +
             `${EMOJIS.SUBSCRIPTION} **Subscriptions** — \`.subscription extend\`, \`.subscription expire\`, \`.subscription list\`\n` +

@@ -1,3 +1,5 @@
+import { EMOJIS } from '../../utils/emojis.js';
+
 // In-memory tracker for users waiting to upload screenshots
 export const awaitingScreenshots = new Map();
 
@@ -15,7 +17,7 @@ export async function handleUploadScreenshotButton(interaction) {
     });
 
     await interaction.reply({
-        content: `📸 **Ready!** Please send your payment screenshot right here as an image attachment for reference **\`${reference}\`**.\n*(Supported formats: PNG, JPG, JPEG, WEBP)*`,
+        content: `${EMOJIS.SCREENSHOT} **Ready!** Please send your payment screenshot right here as an image attachment for reference **\`${reference}\`**.\n*(Supported formats: PNG, JPG, JPEG, WEBP)*`,
         ephemeral: true
     });
 }

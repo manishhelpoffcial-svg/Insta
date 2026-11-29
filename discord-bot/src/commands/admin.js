@@ -206,7 +206,7 @@ export async function execute(interaction) {
             .addFields(
                 { name: `${EMOJIS.USERS} Total Accounts`, value: `\`${stats.totalAccounts}\``, inline: true },
                 { name: `${EMOJIS.VERIFIED} Active Accounts`, value: `\`${stats.activeAccounts}\``, inline: true },
-                { name: '🔴 Suspended Accounts', value: `\`${stats.suspendedAccounts}\``, inline: true },
+                { name: `${EMOJIS.EXPIRED} Suspended Accounts`, value: `\`${stats.suspendedAccounts}\``, inline: true },
                 { name: `${EMOJIS.SUBSCRIPTION} Active Subscriptions`, value: `\`${stats.activeSubs}\``, inline: true },
                 { name: `${EMOJIS.EXPIRY} Expired Subscriptions`, value: `\`${stats.expiredSubs}\``, inline: true },
                 { name: `${EMOJIS.PAYMENT} Total Payments`, value: `\`${stats.totalPayments}\``, inline: true },
@@ -245,7 +245,7 @@ export async function execute(interaction) {
             .setColor(CONFIG.COLORS.INFO)
             .setTitle(`${EMOJIS.ADMIN} InSightX HQ Administrative Panel`)
             .addFields(
-                { name: '🤖 Bot Name', value: '`InSightX HQ Core v2.0`', inline: true },
+                { name: `${EMOJIS.BOT} Bot Name`, value: '`InSightX HQ Core v2.0`', inline: true },
                 { name: `${EMOJIS.OWNER} Admin Role ID`, value: `\`${CONFIG.ADMIN_ROLE_ID || 'Guild Administrator'}\``, inline: true },
                 { name: `${EMOJIS.PAYMENT} Payment Log Channel`, value: `\`${CONFIG.PAYMENT_LOG_CHANNEL_ID || 'Not set'}\``, inline: true },
                 { name: `${EMOJIS.MONEY} UPI Payee`, value: `\`${CONFIG.MERCHANT_NAME || 'Instagram Pro Tools'}\``, inline: true }

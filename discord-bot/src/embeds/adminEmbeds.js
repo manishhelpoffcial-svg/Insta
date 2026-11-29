@@ -29,7 +29,7 @@ export function createAdminPaymentLogEmbed({
             { name: `${EMOJIS.EXPIRY} Plan`, value: `\`${planName}\` (${durationDays} Days)`, inline: true },
             { name: `${EMOJIS.RUPEE} Amount`, value: `**${formatCurrency(amount)}**`, inline: true },
             { name: `${EMOJIS.SECURITY} Status`, value: `\`${status.toUpperCase()}\``, inline: true },
-            { name: '📅 Submitted At', value: formatDate(submissionDate), inline: false }
+            { name: `${EMOJIS.CALENDAR} Submitted At`, value: formatDate(submissionDate), inline: false }
         )
         .setFooter({ text: `Payment ID: ${paymentId} • InSightX HQ Verification Queue` })
         .setTimestamp();
@@ -78,10 +78,10 @@ export function createCustomerOverviewEmbed({ profile, subscriptions, payments }
         .setColor(CONFIG.COLORS.INFO)
         .setTitle(`${EMOJIS.PROFILE} Customer Overview: @${profile.username}`)
         .addFields(
-            { name: '🆔 User UUID', value: `\`${profile.id}\``, inline: false },
+            { name: `${EMOJIS.USER} User UUID`, value: `\`${profile.id}\``, inline: false },
             { name: `${EMOJIS.USER} Username`, value: `\`@${profile.username}\``, inline: true },
             { name: `${EMOJIS.SECURITY} Account Status`, value: `\`${profile.account_status.toUpperCase()}\``, inline: true },
-            { name: '👤 Discord ID', value: profile.discord_user_id ? `<@${profile.discord_user_id}>` : '`None`', inline: true },
+            { name: `${EMOJIS.USER} Discord ID`, value: profile.discord_user_id ? `<@${profile.discord_user_id}>` : '`None`', inline: true },
             {
                 name: `${EMOJIS.SUBSCRIPTION} Active Subscription`,
                 value: activeSub

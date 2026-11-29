@@ -171,9 +171,9 @@ export async function execute(interaction) {
                     { name: `${EMOJIS.MONEY} Amount`, value: formatCurrency(p.amount), inline: true },
                     { name: `${EMOJIS.VERIFIED} Status`, value: `\`${p.payment_status.toUpperCase()}\``, inline: true },
                     { name: `${EMOJIS.USER} Discord User`, value: `<@${p.discord_user_id}>`, inline: true },
-                    { name: '📦 Product', value: p.products?.product_name || 'InSightX Pro', inline: true },
+                    { name: `${EMOJIS.PACKAGE} Product`, value: p.products?.product_name || 'InSightX Pro', inline: true },
                     { name: `${EMOJIS.PLAN} Plan`, value: p.plans?.plan_name || 'Standard', inline: true },
-                    { name: '📅 Date', value: formatDate(p.created_at), inline: true }
+                    { name: `${EMOJIS.CALENDAR} Date`, value: formatDate(p.created_at), inline: true }
                 );
 
             return await interaction.editReply({ embeds: [embed] });

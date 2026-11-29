@@ -6,6 +6,7 @@ import { sendDiscordDm } from '../../notifications/notifier.js';
 import { createPaymentApprovedEmbed } from '../../embeds/customerEmbeds.js';
 import { createAdminPaymentButtons } from '../../embeds/adminEmbeds.js';
 import { CONFIG } from '../../../config/constants.js';
+import { EMOJIS } from '../../utils/emojis.js';
 
 export function isAdministrator(member) {
     if (!member) return false;
@@ -19,7 +20,7 @@ export function isAdministrator(member) {
 export async function handleApprovePayment(interaction) {
     if (!isAdministrator(interaction.member)) {
         return interaction.reply({
-            content: '❌ You do not have permission to approve payments.',
+            content: `${EMOJIS.ERROR} You do not have permission to approve payments.`,
             ephemeral: true
         });
     }
@@ -35,12 +36,12 @@ export async function handleApprovePayment(interaction) {
         .single();
 
     if (fetchError || !payment) {
-        return interaction.reply({ content: '❌ Payment record not found.', ephemeral: true });
+        return interaction.reply({ content: `${EMOJIS.ERROR} Payment record not found.`, ephemeral: true });
     }
 
     if (payment.payment_status === 'approved') {
         return interaction.reply({
-            content: `⚠️ This payment has already been approved by <@${payment.reviewed_by}>.`,
+            content: `${EMOJIS.WARNING} This payment has already been approved by <@${payment.reviewed_by}>.`,
             ephemeral: true
         });
     }
@@ -122,7 +123,7 @@ export async function handleApprovePayment(interaction) {
     } catch (err) {
         console.error('Error approving payment:', err);
         await interaction.followUp({
-            content: `❌ Error approving payment: ${err.message}`,
+            content: `${EMOJIS.ERROR} Error approving payment: ${err.message}`,
             ephemeral: true
         });
     }

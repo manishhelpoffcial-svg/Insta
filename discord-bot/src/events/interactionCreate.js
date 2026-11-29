@@ -33,6 +33,7 @@ import { handleRejectPaymentButton } from '../interactions/buttons/reject_paymen
 import { handleRejectionModal } from '../interactions/modals/rejection_modal.js';
 import { handleViewCustomerButton } from '../interactions/buttons/view_customer.js';
 import { handleOpenPaymentTicket, handleClosePaymentTicket } from '../interactions/buttons/payment_ticket.js';
+import { EMOJIS } from '../utils/emojis.js';
 import {
     handleOpenCategoryTicket,
     handleClaimTicket,
@@ -199,7 +200,7 @@ export async function onInteractionCreate(interaction) {
         }
     } catch (err) {
         console.error('Interaction execution error:', err);
-        const errorMsg = '❌ An error occurred while processing this interaction.';
+        const errorMsg = `${EMOJIS.ERROR} An error occurred while processing this interaction.`;
         if (interaction.replied || interaction.deferred) {
             await interaction.followUp({ content: errorMsg, ephemeral: true }).catch(() => {});
         } else {

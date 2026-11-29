@@ -53,7 +53,7 @@ export async function buildSubscriptionEmbed(discordUserId) {
             { name: `${EMOJIS.PLAN} Plan`, value: `\`${activeSub.plans?.plan_name}\``, inline: true },
             { name: `${EMOJIS.RUPEE} Price`, value: `\`₹${activeSub.plans?.price}\``, inline: true },
             { name: `${EMOJIS.EXPIRY} Remaining Days`, value: `**${daysLeft} Day${daysLeft === 1 ? '' : 's'}**`, inline: true },
-            { name: '📅 Expiry Date', value: `**${formatDate(activeSub.expiry_date)}**`, inline: true },
+            { name: `${EMOJIS.CALENDAR} Expiry Date`, value: `**${formatDate(activeSub.expiry_date)}**`, inline: true },
             { name: `${EMOJIS.VERIFIED} Status`, value: '`ACTIVE & VERIFIED`', inline: true }
         )
         .setFooter({ text: 'Use /purchase anytime to extend your duration early' })

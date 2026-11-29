@@ -2,6 +2,7 @@ import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
 import { getSupabase } from '../../database/supabaseClient.js';
 import { CONFIG } from '../../../config/constants.js';
 import { formatDate, formatCurrency } from '../../utils/validators.js';
+import { EMOJIS } from '../../utils/emojis.js';
 
 export const data = new SlashCommandBuilder()
     .setName('payment-history')
@@ -20,25 +21,25 @@ export async function buildPaymentHistoryEmbed(discordUserId) {
     if (!payments || payments.length === 0) {
         return new EmbedBuilder()
             .setColor(CONFIG.COLORS.INFO)
-            .setTitle('💳 Payment History')
+            .setTitle(`${EMOJIS.CARD} Payment History`)
             .setDescription('You have not submitted any UPI payments yet.\nUse `/purchase` or `.purchase` to start an order.');
     }
 
     const embed = new EmbedBuilder()
         .setColor(CONFIG.COLORS.INFO)
-        .setTitle('💳 Your Payment History')
+        .setTitle(`${EMOJIS.CARD} Your Payment History`)
         .setDescription(`Showing your last ${payments.length} payment records:`)
         .setFooter({ text: 'InSightX HQ Payment Ledger' })
         .setTimestamp();
 
     payments.forEach((p, idx) => {
         const statusEmoji = {
-            approved: '✅',
-            pending_review: '🕒',
-            pending: '⏳',
-            rejected: '❌',
-            refunded: '↩️'
-        }[p.payment_status] || '❓';
+            approved: EMOJIS.SUCCESS,
+            pending_review: EMOJIS.AWAITING,
+            pending: EMOJIS.PENDING,
+            rejected: EMOJIS.ERROR,
+            refunded: EMOJIS.REFUND
+        }[p.payment_status] || EMOJIS.PENDING;
 
         embed.addFields({
             name: `${idx + 1}. Ref: \`${p.payment_reference}\` (${statusEmoji} ${p.payment_status.toUpperCase()})`,

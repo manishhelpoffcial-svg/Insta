@@ -93,7 +93,7 @@ export async function execute(interaction) {
         const profile = await changeUserPassword(interaction.user.id, newPass);
         const embed = new EmbedBuilder()
             .setColor(CONFIG.COLORS.SUCCESS)
-            .setTitle('🔑 Password Successfully Updated')
+            .setTitle(`${EMOJIS.KEY} Password Successfully Updated`)
             .setDescription(
                 `Your login password for **@${profile.username}** has been updated successfully.\n\n` +
                 'You can now use your new password immediately to log into the Instagram Clone app.'
@@ -102,6 +102,6 @@ export async function execute(interaction) {
 
         await interaction.editReply({ embeds: [embed] });
     } catch (err) {
-        await interaction.editReply({ content: `❌ ${err.message}` });
+        await interaction.editReply({ content: `${EMOJIS.ERROR} ${err.message}` });
     }
 }

@@ -3,6 +3,7 @@ import { getSupabase } from '../../database/supabaseClient.js';
 import { generatePaymentReference } from '../../utils/validators.js';
 import { generateUpiIntentLink } from '../../payments/upiGenerator.js';
 import { createPaymentEmbed } from '../../embeds/customerEmbeds.js';
+import { EMOJIS, getEmojiId } from '../../utils/emojis.js';
 
 export async function handleEmailModal(interaction) {
     const customId = interaction.customId; // email_modal_{productId}_{planId}
@@ -17,7 +18,7 @@ export async function handleEmailModal(interaction) {
 
     if (cleanUsername.length < 3) {
         return interaction.reply({
-            content: '❌ Desired username must be at least 3 characters (letters, numbers, dot, underscore).',
+            content: `${EMOJIS.ERROR} Desired username must be at least 3 characters (letters, numbers, dot, underscore).`,
             ephemeral: true
         });
     }
@@ -31,7 +32,7 @@ export async function handleEmailModal(interaction) {
 
     if (!product || !plan) {
         return interaction.reply({
-            content: '❌ Selected product or plan is no longer available.',
+            content: `${EMOJIS.ERROR} Selected product or plan is no longer available.`,
             ephemeral: true
         });
     }
@@ -58,7 +59,7 @@ export async function handleEmailModal(interaction) {
     if (insertError) {
         console.error('Error creating pending payment:', insertError);
         return interaction.reply({
-            content: '❌ Could not create payment session. Please try again later.',
+            content: `${EMOJIS.ERROR} Could not create payment session. Please try again later.`,
             ephemeral: true
         });
     }
@@ -83,11 +84,12 @@ export async function handleEmailModal(interaction) {
             .setLabel('Open UPI App')
             .setStyle(ButtonStyle.Link)
             .setURL(upiLink)
-            .setEmoji('📲'),
+            .setEmoji(getEmojiId(EMOJIS.DEVICE_BIND) || getEmojiId(EMOJIS.UPI)),
         new ButtonBuilder()
             .setCustomId(`upload_shot_${paymentRecord.id}_${reference}`)
             .setLabel('Upload Payment Screenshot')
             .setStyle(ButtonStyle.Primary)
+            .setEmoji(getEmojiId(EMOJIS.SCREENSHOT))
             .setEmoji('📤')
     );
 

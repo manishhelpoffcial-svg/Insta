@@ -5,6 +5,7 @@ import { createScreenshotSubmittedEmbed } from '../embeds/customerEmbeds.js';
 import { createAdminPaymentLogEmbed, createAdminPaymentButtons } from '../embeds/adminEmbeds.js';
 import { handlePrefixCommand } from '../commands/prefixHandler.js';
 import { CONFIG } from '../../config/constants.js';
+import { EMOJIS } from '../utils/emojis.js';
 
 export async function onMessageCreate(message) {
     if (message.author.bot) return;
@@ -15,7 +16,7 @@ export async function onMessageCreate(message) {
         if (wasCommand) return;
     } catch (err) {
         console.error('[Prefix Command Error]', err);
-        await message.reply(`❌ Error executing command: ${err.message}`).catch(() => {});
+        await message.reply(`${EMOJIS.ERROR} Error executing command: ${err.message}`).catch(() => {});
         return;
     }
 
@@ -31,11 +32,11 @@ export async function onMessageCreate(message) {
     const isImage = contentType.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(attachment.name || '');
 
     if (!isImage) {
-        return message.reply('❌ Please upload a valid image file (PNG, JPG, or WEBP).');
+        return message.reply(`${EMOJIS.ERROR} Please upload a valid image file (PNG, JPG, or WEBP).`);
     }
 
     try {
-        const loadingMsg = await message.reply('⏳ Uploading and submitting your payment screenshot for review...');
+        const loadingMsg = await message.reply(`${EMOJIS.PENDING} Uploading and submitting your payment screenshot for review...`);
 
         // 1. Upload to Supabase Storage private bucket
         const storagePath = await uploadScreenshotToStorage({
@@ -102,6 +103,6 @@ export async function onMessageCreate(message) {
         }
     } catch (err) {
         console.error('Screenshot processing error:', err);
-        message.reply(`❌ Error processing screenshot: ${err.message}. Please try again.`);
+        message.reply(`${EMOJIS.ERROR} Error processing screenshot: ${err.message}. Please try again.`);
     }
 }

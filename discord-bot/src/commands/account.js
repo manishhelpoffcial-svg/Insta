@@ -2,6 +2,7 @@ import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
 import { getSupabase } from '../database/supabaseClient.js';
 import { CONFIG } from '../../config/constants.js';
 import { formatDate } from '../utils/validators.js';
+import { EMOJIS } from '../utils/emojis.js';
 
 export const data = new SlashCommandBuilder()
     .setName('account')
@@ -20,7 +21,7 @@ export async function getUserAccountEmbed(discordUserId) {
     if (!profile) {
         return new EmbedBuilder()
             .setColor(CONFIG.COLORS.WARNING)
-            .setTitle('🔍 No Linked Account Found')
+            .setTitle(`${EMOJIS.SEARCH} No Linked Account Found`)
             .setDescription(
                 'You do not have an active InSightX account linked to your Discord profile yet.\n\n' +
                 'Use `/purchase` or `.purchase` to choose a plan and subscribe.'
@@ -47,22 +48,22 @@ export async function getUserAccountEmbed(discordUserId) {
                     ? CONFIG.COLORS.SUCCESS
                     : CONFIG.COLORS.WARNING
         )
-        .setTitle('👤 InSightX HQ — My Account')
+        .setTitle(`${EMOJIS.USER} InSightX HQ — My Account`)
         .addFields(
-            { name: '🆔 Username', value: `\`@${profile.username}\``, inline: true },
-            { name: '📊 Account Status', value: `\`${profile.account_status.toUpperCase()}\``, inline: true },
+            { name: `${EMOJIS.PROFILE} Username`, value: `\`@${profile.username}\``, inline: true },
+            { name: `${EMOJIS.ANALYTICS} Account Status`, value: `\`${profile.account_status.toUpperCase()}\``, inline: true },
             {
-                name: '📦 Product',
+                name: `${EMOJIS.PACKAGE} Product`,
                 value: activeSub ? `\`${activeSub.products?.product_name || 'Instagram Clone'}\`` : '`None`',
                 inline: true
             },
             {
-                name: '⏱️ Subscription Status',
+                name: `${EMOJIS.TIMER} Subscription Status`,
                 value: activeSub ? `\`ACTIVE\` (${activeSub.plans?.plan_name || 'Standard'})` : '`INACTIVE / EXPIRED`',
                 inline: true
             },
             {
-                name: '📅 Valid Until',
+                name: `${EMOJIS.CALENDAR} Valid Until`,
                 value: activeSub ? `**${formatDate(activeSub.expiry_date)}**` : '`N/A`',
                 inline: true
             }
@@ -71,7 +72,7 @@ export async function getUserAccountEmbed(discordUserId) {
         .setTimestamp();
 
     if (!activeSub && !isBanned && !isSuspended) {
-        embed.setDescription('💡 *Your subscription is inactive. Use `/purchase` or `.purchase` to renew!*');
+        embed.setDescription(`${EMOJIS.NOTE} *Your subscription is inactive. Use \`/purchase\` or \`.purchase\` to renew!*`);
     }
 
     return embed;

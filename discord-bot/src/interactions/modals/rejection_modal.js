@@ -3,6 +3,7 @@ import { sendDiscordDm, sendEmail } from '../../notifications/notifier.js';
 import { createPaymentRejectedEmbed } from '../../embeds/customerEmbeds.js';
 import { createAdminPaymentButtons } from '../../embeds/adminEmbeds.js';
 import { CONFIG } from '../../../config/constants.js';
+import { EMOJIS } from '../../utils/emojis.js';
 
 export async function handleRejectionModal(interaction) {
     const paymentId = interaction.customId.replace('rejection_modal_', '');
@@ -18,7 +19,7 @@ export async function handleRejectionModal(interaction) {
         .single();
 
     if (error || !payment) {
-        return interaction.reply({ content: '❌ Payment record not found.', ephemeral: true });
+        return interaction.reply({ content: `${EMOJIS.ERROR} Payment record not found.`, ephemeral: true });
     }
 
     await interaction.deferUpdate();
@@ -72,7 +73,7 @@ export async function handleRejectionModal(interaction) {
         ...currentEmbed.data,
         color: CONFIG.COLORS.DANGER,
         fields: currentEmbed.data.fields.map(f => {
-            if (f.name === '📊 Status') {
+            if (f.name.includes('Status')) {
                 return { ...f, value: `\`REJECTED by \`<@${interaction.user.id}>\n> ${reason.slice(0, 50)}...` };
             }
             return f;

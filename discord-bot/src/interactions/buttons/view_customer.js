@@ -1,10 +1,11 @@
 import { getSupabase } from '../../database/supabaseClient.js';
 import { createCustomerOverviewEmbed } from '../../embeds/adminEmbeds.js';
 import { isAdministrator } from './approve_payment.js';
+import { EMOJIS } from '../../utils/emojis.js';
 
 export async function handleViewCustomerButton(interaction) {
     if (!isAdministrator(interaction.member)) {
-        return interaction.reply({ content: '❌ Administrator access required.', ephemeral: true });
+        return interaction.reply({ content: `${EMOJIS.ERROR} Administrator access required.`, ephemeral: true });
     }
 
     const paymentId = interaction.customId.replace('view_cust_', '');
@@ -18,7 +19,7 @@ export async function handleViewCustomerButton(interaction) {
         .single();
 
     if (!payment) {
-        return interaction.reply({ content: '❌ Record not found.', ephemeral: true });
+        return interaction.reply({ content: `${EMOJIS.ERROR} Record not found.`, ephemeral: true });
     }
 
     // Fetch profile

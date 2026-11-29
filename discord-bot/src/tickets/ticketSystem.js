@@ -808,15 +808,15 @@ export async function generateAndSendTranscript(channel, ticket, closedById, rea
 
         const logEmbed = new EmbedBuilder()
             .setColor(CONFIG.COLORS.INFO)
-            .setTitle(`${EMOJIS.LOGS || '📜'} Ticket Transcript (HTML) — #${ticket.ticket_number}`)
+            .setTitle(`${EMOJIS.TRANSCRIPT} Ticket Transcript (HTML) — #${ticket.ticket_number}`)
             .addFields(
-                { name: `${EMOJIS.TICKET || '🎫'} Category`, value: `\`${ticket.subject}\``, inline: true },
-                { name: `${EMOJIS.USER || '👤'} Creator`, value: `<@${ticket.discord_user_id}> (\`${ticket.discord_user_id}\`)`, inline: true },
-                { name: `${EMOJIS.ADMIN || '🛡️'} Closed By`, value: `<@${closedById}>`, inline: true },
-                { name: `${EMOJIS.VERIFIED || '✅'} Claimed By`, value: ticket.assigned_to ? `<@${ticket.assigned_to}>` : '`Unclaimed`', inline: true },
-                { name: `${EMOJIS.LOGS || '📜'} Messages`, value: `\`${messages.length} messages\``, inline: true },
-                { name: `📝 Close Reason`, value: `\`${reason}\``, inline: false },
-                { name: `${EMOJIS.EXPIRY || '⏰'} Created Date`, value: formatDate(ticket.created_at), inline: true }
+                { name: `${EMOJIS.TICKET} Category`, value: `\`${ticket.subject}\``, inline: true },
+                { name: `${EMOJIS.USER} Creator`, value: `<@${ticket.discord_user_id}> (\`${ticket.discord_user_id}\`)`, inline: true },
+                { name: `${EMOJIS.ADMIN} Closed By`, value: `<@${closedById}>`, inline: true },
+                { name: `${EMOJIS.VERIFIED} Claimed By`, value: ticket.assigned_to ? `<@${ticket.assigned_to}>` : '`Unclaimed`', inline: true },
+                { name: `${EMOJIS.TRANSCRIPT} Messages`, value: `\`${messages.length} messages\``, inline: true },
+                { name: `${EMOJIS.NOTE} Close Reason`, value: `\`${reason}\``, inline: false },
+                { name: `${EMOJIS.CALENDAR} Created Date`, value: formatDate(ticket.created_at), inline: true }
             )
             .setFooter({ text: `Ticket ID: ${ticket.id} • InSightX HQ Web Transcript Archive` })
             .setTimestamp();
@@ -875,7 +875,7 @@ export async function handleManualTranscript(interaction) {
 
     if (success) {
         return interaction.editReply(
-            `${EMOJIS.LOGS || '📜'} **HTML Transcript Generated!** The full web transcript has been archived to <#${CONFIG.TRANSCRIPT_CHANNEL_ID}> and sent to the customer.`
+            `${EMOJIS.TRANSCRIPT} **HTML Transcript Generated!** The full web transcript has been archived to <#${CONFIG.TRANSCRIPT_CHANNEL_ID}> and sent to the customer.`
         );
     } else {
         return interaction.editReply(
@@ -962,17 +962,17 @@ export async function executeCloseTicketWithReason({ channel, ticket, closedById
     // 3. Send DM to ticket creator with Rating Buttons & Reason
     const ratingEmbed = new EmbedBuilder()
         .setColor(CONFIG.COLORS.PRIMARY)
-        .setTitle(`${EMOJIS.TICKET || '🎫'} Ticket Closed — Rate Your Experience`)
+        .setTitle(`${EMOJIS.TICKET} Ticket Closed — Rate Your Experience`)
         .setDescription(
             `Your **${ticket.subject}** ticket (Ticket **#${ticket.ticket_number}**) has been closed.\n\n` +
-            `📝 **Reason for Closure:**\n> ${reason || 'Issue resolved'}\n\n` +
+            `${EMOJIS.NOTE} **Reason for Closure:**\n> ${reason || 'Issue resolved'}\n\n` +
             `How was your experience with our support team?\n` +
             `Please rate our service using the buttons below:`
         )
         .setFooter({ text: 'InSightX HQ • Your feedback helps us improve' })
         .setTimestamp();
 
-    const starEmojiId = getEmojiId(EMOJIS.VERIFIED);
+    const starEmojiId = getEmojiId(EMOJIS.STAR || EMOJIS.VERIFIED);
     const ratingRow = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`ticket_rate_${ticket.id}_1`).setLabel('1 Star').setStyle(ButtonStyle.Secondary).setEmoji(starEmojiId),
         new ButtonBuilder().setCustomId(`ticket_rate_${ticket.id}_2`).setLabel('2 Stars').setStyle(ButtonStyle.Secondary).setEmoji(starEmojiId),
