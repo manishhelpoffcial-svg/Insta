@@ -81,7 +81,7 @@ fun LoginScreen(
     onContinueGuestMode: (() -> Unit)? = null,
 ) {
     val colors = InstagramTheme.colors
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = License Key (Option A), 1 = Account Credentials
+    var selectedTab by remember { mutableStateOf(0) } // 0 = License Key (Option A), 1 = Account Credentials
     var licenseKey by remember { mutableStateOf("") }
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -394,7 +394,6 @@ fun LoginScreen(
                         }
                     }
                 }
-            }
             }
         }
 
