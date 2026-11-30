@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -145,17 +146,17 @@ fun HomeScreen(
             .statusBarsPadding(),
     ) {
         // Top Header
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
                 .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             IconButton(
                 onClick = { onStoryClick(stories.firstOrNull()?.id ?: "s0") },
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier
+                    .size(46.dp)
+                    .align(Alignment.CenterStart),
             ) {
                 IgPlusIcon(
                     tint = colors.textPrimary,
@@ -169,14 +170,17 @@ fun HomeScreen(
                 contentDescription = "Instagram",
                 modifier = Modifier
                     .height(44.dp)
-                    .wrapContentWidth(),
+                    .widthIn(max = 145.dp)
+                    .align(Alignment.Center),
                 contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(colors.textPrimary),
             )
 
             IconButton(
                 onClick = onNotificationsClick,
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier
+                    .size(46.dp)
+                    .align(Alignment.CenterEnd),
             ) {
                 IgHeartStrokeIcon(
                     filled = false,

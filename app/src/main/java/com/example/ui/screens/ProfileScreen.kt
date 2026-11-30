@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -158,18 +161,27 @@ fun ProfileScreen(
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {}) {
-                    Icon(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                IconButton(
+                    onClick = {},
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Image(
                         painter = painterResource(R.drawable.ic_ig_threads),
                         contentDescription = "Threads",
-                        tint = colors.textPrimary,
                         modifier = Modifier.size(24.dp),
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.tint(Color.White),
                     )
                 }
                 IconButton(
                     onClick = onOpenMenuClick,
-                    modifier = Modifier.testTag("profile_top_menu_button"),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .testTag("profile_top_menu_button"),
                 ) {
                     IgTwoLineMenuIcon(
                         size = 24.dp,
