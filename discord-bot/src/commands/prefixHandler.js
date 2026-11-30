@@ -29,25 +29,140 @@ import { buildAdminDashboardPayload } from '../admin/adminDashboard.js';
 import { executeInvoiceGeneration } from './admin/invoiceCmd.js';
 import { handlePrefixGiveaway } from './admin/giveawayCmd.js';
 import { logUserManagement, logSubscription, logSecurity } from '../utils/channelLogger.js';
+import { getUserInvitesData, getGuildInviteLeaderboard } from '../invites/inviteTracker.js';
 import { EMOJIS, getEmojiId } from '../utils/emojis.js';
 import { CONFIG } from '../../config/constants.js';
 
 export async function handlePrefixCommand(message) {
     const rawContent = message.content.trim();
-    if (!rawContent.startsWith('.')) return false;
+    let prefix = null;
+    if (rawContent.startsWith('.')) {
+        prefix = '.';
+    } else if (rawContent.startsWith('-')) {
+        prefix = '-';
+    }
 
-    const withoutPrefix = rawContent.slice(1).trim();
+    if (!prefix) return false;
+
+    const withoutPrefix = rawContent.slice(prefix.length).trim();
     if (!withoutPrefix) return false;
 
     const parts = withoutPrefix.split(/\s+/);
     const command = parts[0].toLowerCase();
     const args = parts.slice(1);
 
+    // If prefix is '-', only process invite-related commands
+    if (prefix === '-' && !['i', 'invite', 'invites', 'ilb', 'ileaderboard'].includes(command)) {
+        return false;
+    }
+
     const isAdmin = isAdministrator(message.member) || message.author.id === '1120295079026888715' || (CONFIG.OWNER_ID && message.author.id === CONFIG.OWNER_ID);
 
     // ==========================================
     // 1. CUSTOMER COMMANDS
     // ==========================================
+
+    // ==========================================
+    // INVITE TRACKER & LEADERBOARD COMMANDS
+    // ==========================================
+    // Leaderboard: .invites lb / .invites leaderboard / .ilb / -ilb / .ileaderboard / -ileaderboard
+    if (
+        command === 'ilb' ||
+        command === 'ileaderboard' ||
+        ((command === 'invites' || command === 'invite' || command === 'i') && ['lb', 'leaderboard', 'top'].includes(args[0]?.toLowerCase()))
+    ) {
+        if (!message.guild) {
+            await message.reply(`${EMOJIS.ERROR} Invite commands can only be used inside a server.`);
+            return true;
+        }
+
+        const waitMsg = await message.reply(`${EMOJIS.REFRESH || '🔄'} Calculating invite rankings...`);
+        try {
+            const leaderboard = await getGuildInviteLeaderboard(message.guild, 10);
+            const embed = new EmbedBuilder()
+                .setColor(CONFIG.COLORS.PRIMARY || 0x5865F2)
+                .setTitle(`${EMOJIS.TROPHY || '🏆'} InSightX HQ — Server Invite Leaderboard`)
+                .setDescription(
+                    `Top inviters in **${message.guild.name}**:\n\n` +
+                    (leaderboard.length === 0
+                        ? `*No invite joins recorded yet.*`
+                        : leaderboard.map((entry, index) => {
+                            const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `\`#${index + 1}\``;
+                            return `${medal} <@${entry.userId}> (\`@${entry.user?.username || entry.userId}\`)\n` +
+                                   `┗ **${entry.totalUses}** joins • \`${entry.codeCount}\` active link${entry.codeCount === 1 ? '' : 's'} (Top: \`${entry.topCode}\`)`;
+                        }).join('\n\n')
+                    )
+                )
+                .setFooter({ text: `InSightX HQ • Server Invite Leaderboard • discord.gg` })
+                .setTimestamp();
+
+            await waitMsg.edit({ content: null, embeds: [embed] });
+        } catch (err) {
+            console.error('[Invite Leaderboard Error]', err);
+            await waitMsg.edit({ content: `${EMOJIS.ERROR} Failed to fetch invite leaderboard: ${err.message}` });
+        }
+        return true;
+    }
+
+    // User Invites: -i [@user] / .i [@user] / .invites [@user] / .invite [@user]
+    if (command === 'i' || command === 'invite' || command === 'invites') {
+        if (!message.guild) {
+            await message.reply(`${EMOJIS.ERROR} Invite commands can only be used inside a server.`);
+            return true;
+        }
+
+        let targetUser = message.mentions.users.first();
+        if (!targetUser && args[0] && /^\d+$/.test(args[0])) {
+            targetUser = await message.client.users.fetch(args[0]).catch(() => null);
+        }
+        if (!targetUser) {
+            targetUser = message.author;
+        }
+
+        const isSelf = targetUser.id === message.author.id;
+        const waitMsg = await message.reply(`${EMOJIS.REFRESH || '🔄'} Fetching invite stats for <@${targetUser.id}>...`);
+
+        try {
+            const inviteData = await getUserInvitesData(message.guild, targetUser.id);
+
+            const embed = new EmbedBuilder()
+                .setColor(CONFIG.COLORS.INFO || 0x5865F2)
+                .setTitle(`${EMOJIS.USER} Invite Tracker • ${targetUser.username}`)
+                .setThumbnail(targetUser.displayAvatarURL({ dynamic: true, size: 256 }))
+                .setDescription(
+                    `Invite statistics for ${isSelf ? 'your account' : `<@${targetUser.id}>`} in **${message.guild.name}**:\n\n` +
+                    `• ${EMOJIS.STAR || '⭐'} **Total Joins:** \`${inviteData.totalUses}\`\n` +
+                    `• ${EMOJIS.TROPHY || '🏆'} **Server Rank:** \`#${inviteData.rank}\` of ${inviteData.totalInviters} inviters\n` +
+                    `• ${EMOJIS.LINK} **Active Invite Links:** \`${inviteData.codes.length}\`\n`
+                );
+
+            if (inviteData.codes.length > 0) {
+                const codeList = inviteData.codes.slice(0, 5).map((c, i) => {
+                    const maxStr = c.maxUses > 0 ? `/${c.maxUses}` : ' (unlimited)';
+                    return `\`${i + 1}.\` [discord.gg/${c.code}](${c.url}) — **${c.uses}** uses${maxStr} (#${c.channel})`;
+                }).join('\n');
+
+                embed.addFields({
+                    name: `${EMOJIS.ATTACHMENT || '🔗'} Active Invite Codes`,
+                    value: codeList + (inviteData.codes.length > 5 ? `\n*...and ${inviteData.codes.length - 5} more*` : '')
+                });
+            } else {
+                embed.addFields({
+                    name: `${EMOJIS.ATTACHMENT || '🔗'} Active Invite Codes`,
+                    value: `*No active invite links created by this user yet.*`
+                });
+            }
+
+            embed.setFooter({ text: `Requested by @${message.author.username} • InSightX Invites` })
+                .setTimestamp();
+
+            await waitMsg.edit({ content: null, embeds: [embed] });
+        } catch (err) {
+            console.error('[User Invites Error]', err);
+            await waitMsg.edit({ content: `${EMOJIS.ERROR} Failed to fetch user invites: ${err.message}` });
+        }
+        return true;
+    }
 
     // .help / .commands
     if (command === 'help' || command === 'commands') {

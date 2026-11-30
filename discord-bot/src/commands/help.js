@@ -134,6 +134,8 @@ export function createHelpEmbed(category = 'overview') {
                     name: `${EMOJIS.ANALYTICS} Quotas & Diagnostics`,
                     value:
                         `${EMOJIS.LIMIT} \`.myusage\` — Check today's action quota & monthly total *(alias: \`.mylimit\`)*\n` +
+                        `${EMOJIS.LINK} \`-i [@user]\` — Fetch user server invites & active links *(alias: \`.i\`, \`.invites\`)*\n` +
+                        `${EMOJIS.TROPHY} \`.invites leaderboard\` — View server top inviters leaderboard *(alias: \`-ilb\`, \`.ilb\`)*\n` +
                         `${EMOJIS.SERVER} \`.ping\` — Check message latency & WebSocket gateway speed\n` +
                         `${EMOJIS.HOME} \`.help\` — Open this interactive command center *(alias: \`.commands\`)*`
                 }
@@ -162,9 +164,10 @@ export function createHelpEmbed(category = 'overview') {
         .setTitle(`${EMOJIS.DASHBOARD} InSightX HQ — Command Center`)
         .setDescription(
             `Welcome to **InSightX HQ** ${EMOJIS.INSTAGRAM}!\n` +
-            `All user commands use the **\`.\` prefix**. Pick a category from the dropdown menu below to view details.\n\n` +
+            `All user commands use the **\`.\` prefix** (or **\`-\`** for invites). Pick a category from the dropdown menu below to view details.\n\n` +
             `${EMOJIS.PROFILE} **Account** — \`.profile\`, \`.change-password\`, \`.link-account\`, \`.unlink-account\`\n` +
             `${EMOJIS.PAYMENT} **Payments** — \`.plans\`, \`.purchase\`, \`.subscription\`, \`.payment-history\`\n` +
+            `${EMOJIS.LINK} **Invites** — \`-i [@user]\`, \`.invites leaderboard\` *(or \`-ilb\`)*\n` +
             `${EMOJIS.USAGE} **Usage & Info** — \`.myusage\`, \`.ping\`, \`.help\`\n` +
             `${EMOJIS.SUPPORT} **Support** — \`.support create\`, \`.support list\`, \`.support reply\``
         );
