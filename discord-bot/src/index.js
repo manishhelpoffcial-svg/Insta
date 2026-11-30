@@ -6,6 +6,7 @@ import { onMessageCreate } from './events/messageCreate.js';
 import { startExpirationScheduler } from './scheduler/expirationCron.js';
 import { initInviteTracker, handleGuildMemberAdd } from './invites/inviteTracker.js';
 import { initGiveaways } from './giveaways/giveawayManager.js';
+import { ensurePlansChannelPost } from './plans/planSync.js';
 
 validateConfig();
 
@@ -33,6 +34,7 @@ client.once('ready', () => {
     startExpirationScheduler(client);
     initInviteTracker(client);
     initGiveaways(client);
+    ensurePlansChannelPost(client);
 });
 
 client.on('guildMemberAdd', (member) => handleGuildMemberAdd(member, client));
