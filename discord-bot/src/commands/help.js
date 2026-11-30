@@ -320,6 +320,7 @@ export function createAdminHelpEmbed(category = 'overview') {
             `Welcome to the **InSightX HQ Staff Control Center** ${EMOJIS.SECURITY}!\n` +
             `All administrative commands use the **\`.\` prefix**. Pick a category below to explore available tools:\n\n` +
             `${EMOJIS.KEY} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
+            `${EMOJIS.PACKAGE} **App Distribution** — \`.apk\` *(post official v1.5 Google Drive download card)*\n` +
             `${EMOJIS.PAYMENT} **Payments & UPI** — \`.upi <amount>\`, \`.payment received\`, \`.payment pending\`, \`.payment approve\`, \`.payment reject\`\n` +
             `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user info\`, \`.user unlock-device\`, \`.user ban\`\n` +
             `${EMOJIS.SUBSCRIPTION} **Subscriptions** — \`.subscription extend\`, \`.subscription expire\`, \`.subscription list\`\n` +

@@ -1,4 +1,4 @@
-import { ActionRowBuilder, StringSelectMenuBuilder, EmbedBuilder, AttachmentBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, EmbedBuilder, AttachmentBuilder } from 'discord.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getSupabase } from '../database/supabaseClient.js';
@@ -29,7 +29,7 @@ import { buildAdminDashboardPayload } from '../admin/adminDashboard.js';
 import { executeInvoiceGeneration } from './admin/invoiceCmd.js';
 import { handlePrefixGiveaway } from './admin/giveawayCmd.js';
 import { logUserManagement, logSubscription, logSecurity } from '../utils/channelLogger.js';
-import { EMOJIS } from '../utils/emojis.js';
+import { EMOJIS, getEmojiId } from '../utils/emojis.js';
 import { CONFIG } from '../../config/constants.js';
 
 export async function handlePrefixCommand(message) {
@@ -595,6 +595,55 @@ export async function handlePrefixCommand(message) {
         }
 
         return message.reply(`${EMOJIS.KEY} **Usage:** \`.key create [duration] [@user]\` | \`.key info <key>\` | \`.key reset <key>\` | \`.key revoke <key>\` | \`.key list\``);
+    }
+
+    // .apk / .download / .app — Official APK Download Card with v1.5 Google Drive link
+    if (command === 'apk' || command === 'app' || command === 'download') {
+        if (!isAdmin) {
+            return message.reply(`${EMOJIS.ERROR} Administrator access required to generate the official APK download card.`);
+        }
+
+        const driveUrl = 'https://drive.google.com/file/d/1i46SzBY2wNVf4RxaZcitsSO_K2TNZ7vm/view?usp=drivesdk';
+        const version = 'v1.5';
+
+        const embed = new EmbedBuilder()
+            .setColor(CONFIG.COLORS.PRIMARY)
+            .setTitle(`${EMOJIS.PACKAGE} InSightX Mobile App — Official Release ${version}`)
+            .setDescription(
+                `The official Android production release for **InSightX** is ready for installation!\n\n` +
+                `**Release Highlights & Changelog (${version}):**\n` +
+                `• ${EMOJIS.KEY} **Option A Hardware Lock** — Dedicated license key unlock screen; keys lock permanently to 1 phone on activation.\n` +
+                `• ${EMOJIS.INSTAGRAM} **Authentic Brand Design** — Resized top cursive brand logo matching the official scale and sharpness.\n` +
+                `• ${EMOJIS.ANALYTICS} **Real-time Insights Sync** — Professional overview dashboard synced with actual views count & interactive edit mode.\n` +
+                `• ${EMOJIS.SECURITY} **Credential-Free Security** — Account login & register forms removed; 100% authenticated via secure license keys.\n\n` +
+                `**Installation Instructions:**\n` +
+                `1. Click the **Download APK (${version})** button below to open the Google Drive download.\n` +
+                `2. Download and install the APK on your Android phone (*Allow Install from Unknown Sources* if prompted).\n` +
+                `3. Open the app, enter your **Option A License Key** (issued via \`.key create\`), and tap **Activate Device & Unlock**.`
+            )
+            .addFields(
+                { name: `${EMOJIS.PACKAGE} Package ID`, value: '`com.aistudio.instagram.kmpqrz`', inline: true },
+                { name: `${EMOJIS.VERIFIED} Version`, value: `\`${version}\` (Build 15)`, inline: true },
+                { name: `${EMOJIS.DEVICE} Supported OS`, value: '`Android 7.0+ (API 24-36)`', inline: true },
+                { name: `${EMOJIS.ATTACHMENT} File Size`, value: '`~53 MB`', inline: true },
+                { name: `${EMOJIS.SECURITY} Architecture`, value: '`arm64-v8a / universal`', inline: true },
+                { name: `${EMOJIS.CALENDAR} Release Date`, value: `<t:${Math.floor(Date.now() / 1000)}:D>`, inline: true }
+            )
+            .setFooter({ text: `InSightX HQ • Verified Release Build • Issued by @${message.author.username}` })
+            .setTimestamp();
+
+        const downloadButton = new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+                .setLabel(`Download APK (${version})`)
+                .setStyle(ButtonStyle.Link)
+                .setURL(driveUrl)
+                .setEmoji(getEmojiId(EMOJIS.ATTACHMENT) || getEmojiId(EMOJIS.DEVICE_BIND))
+        );
+
+        return message.reply({
+            embeds: [embed],
+            components: [downloadButton]
+        });
     }
 
     // .createuser shortcut (deprecated - points to .key create)
