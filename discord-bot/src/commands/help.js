@@ -50,7 +50,7 @@ const ADMIN_HELP_CATEGORIES = [
     },
     {
         value: 'accounts',
-        label: 'Option A License Keys & Hardware Lock',
+        label: 'New Login Auth License Keys',
         description: '.key create, info, reset, list, revoke',
         emoji: getEmojiId(EMOJIS.KEY || EMOJIS.USERS)
     },
@@ -205,13 +205,13 @@ export function createAdminHelpEmbed(category = 'overview') {
 
     if (category === 'accounts') {
         return embed
-            .setTitle(`${EMOJIS.KEY} InSightX HQ — Option A License Keys & Hardware Controls`)
+            .setTitle(`${EMOJIS.KEY} InSightX HQ — New Login Auth License Keys & Hardware Controls`)
             .setDescription(`Manage 1-phone hardware locked license keys and device controls:`)
             .addFields(
                 {
-                    name: `${EMOJIS.KEY} Option A License Keys (1 Phone Lock)`,
+                    name: `${EMOJIS.KEY} New Login Auth License Keys (1 Phone Lock)`,
                     value:
-                        `• \`.key create [duration] [@user] [notes]\` — Generate Option A license key (e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
+                        `• \`.key create [duration] [@user] [notes]\` — Generate New Login Auth license key (e.g. 7d, 30d, lifetime) & auto-DM user *(alias: \`.createkey\`)*\n` +
                         `• \`.key info <key>\` — Inspect status, bound hardware device ID & activation date\n` +
                         `• \`.key reset <key>\` — Clear device lock so user can activate on a new phone *(alias: \`.key unlock\`)*\n` +
                         `• \`.key list [limit]\` — List all generated license keys with lock status\n` +
@@ -259,7 +259,7 @@ export function createAdminHelpEmbed(category = 'overview') {
                 {
                     name: `${EMOJIS.PENDING} Verification & Recording`,
                     value:
-                        `• \`.payment received <amount> <@user> [duration]\` — Record payment received & auto-issue Option A License Key *(alias: \`.payment add\`)*\n` +
+                        `• \`.payment received <amount> <@user> [duration]\` — Record payment received & auto-issue New Login Auth License Key *(alias: \`.payment add\`)*\n` +
                         `• \`.payment received <reference>\` — Mark pending reference as received & approved\n` +
                         `• \`.payment pending\` — List pending payment screenshots waiting in queue\n` +
                         `• \`.payment approve <reference>\` — Verify transaction, create account & DM credentials\n` +
@@ -322,7 +322,7 @@ export function createAdminHelpEmbed(category = 'overview') {
         .setDescription(
             `Welcome to the **InSightX HQ Staff Control Center** ${EMOJIS.SECURITY}!\n` +
             `All administrative commands use the **\`.\` prefix**. Pick a category below to explore available tools:\n\n` +
-            `${EMOJIS.KEY} **License Keys (Option A)** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
+            `${EMOJIS.KEY} **New Login Auth License Keys** — \`.key create\`, \`.key info\`, \`.key reset\`, \`.key list\`, \`.key revoke\`\n` +
             `${EMOJIS.PACKAGE} **App Distribution** — \`.apk\` *(post official v1.5 Google Drive download card)*\n` +
             `${EMOJIS.PAYMENT} **Payments & UPI** — \`.upi <amount>\`, \`.payment received\`, \`.payment pending\`, \`.payment approve\`, \`.payment reject\`\n` +
             `${EMOJIS.USERS} **User Accounts** — \`.account-list\`, \`.user info\`, \`.user unlock-device\`, \`.user ban\`\n` +

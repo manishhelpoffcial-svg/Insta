@@ -137,7 +137,7 @@ export function createLicenseKeyDmEmbed({ keyCode, durationDays, planName, creat
             `**Your License Key** *(tap spoiler to reveal)*:\n` +
             `• ${EMOJIS.KEY} **Key**: ||\`${keyCode}\`||\n` +
             `• ${EMOJIS.EXPIRY} **Plan / Validity**: **${planName || (durationDays >= 36500 ? 'Lifetime Access' : `${durationDays} Days`)}**\n` +
-            `• ${EMOJIS.LOCK} **Device Lock**: **Option A — 1 Phone Lock** (Locks to your phone on first activation)\n\n` +
+            `• ${EMOJIS.LOCK} **Device Lock**: **New Login Auth — 1 Phone Lock** (Locks to your phone on first activation)\n\n` +
             `**How to Activate:**\n` +
             `1. Download & open the **InSightX** app on your phone.\n` +
             `2. On the login screen, enter your license key in the key field.\n` +

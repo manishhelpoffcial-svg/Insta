@@ -614,13 +614,13 @@ export async function handlePrefixCommand(message) {
 
             const embed = new EmbedBuilder()
                 .setColor(CONFIG.COLORS.SUCCESS)
-                .setTitle(`${EMOJIS.KEY} License Key Generated (Option A)`)
+                .setTitle(`${EMOJIS.KEY} License Key Generated (New Login Auth)`)
                 .setDescription(
-                    `New hardware-locked license key created successfully!\n\n` +
+                    `New login auth license key created successfully!\n\n` +
                     `**License Key:**\n` +
                     `\`\`\`\n${keyData.key_code}\n\`\`\`\n` +
                     `• **Plan / Validity:** \`${planName}\`\n` +
-                    `• **Hardware Lock:** \`Option A (1 Phone per Key)\`\n` +
+                    `• **Hardware Lock:** \`New Login Auth (1 Phone per Key)\`\n` +
                     `• **Status:** \`Active (Unbound — locks on first login)\`\n` +
                     (targetDiscordUser ? `• **Assigned User:** <@${targetDiscordUser.id}>\n` : '') +
                     (notes ? `• **Notes:** ${notes}\n` : '') +
@@ -674,7 +674,7 @@ export async function handlePrefixCommand(message) {
                 .addFields(
                     { name: 'Status', value: statusStr, inline: true },
                     { name: 'Plan', value: keyData.plan_name || `${keyData.duration_days} Days`, inline: true },
-                    { name: 'Hardware Lock', value: 'Option A (1 Phone)', inline: true },
+                    { name: 'Hardware Lock', value: 'New Login Auth (1 Phone)', inline: true },
                     { name: 'Bound Device ID', value: keyData.bound_device_id ? `\`${keyData.bound_device_id}\`` : '*Not yet locked*', inline: true },
                     { name: 'Device Name', value: keyData.bound_device_name || '*N/A*', inline: true },
                     { name: 'Created By', value: keyData.created_by || '*Unknown*', inline: true },
@@ -727,14 +727,14 @@ export async function handlePrefixCommand(message) {
             .setDescription(
                 `The official Android production release for **InSightX** is ready for installation!\n\n` +
                 `**Release Highlights & Changelog (${version}):**\n` +
-                `• ${EMOJIS.KEY} **Option A Hardware Lock** — Dedicated license key unlock screen; keys lock permanently to 1 phone on activation.\n` +
+                `• ${EMOJIS.KEY} **New Login Auth License Key** — Dedicated license key unlock screen; secure access with instant device activation.\n` +
                 `• ${EMOJIS.INSTAGRAM} **Authentic Brand Design** — Resized top cursive brand logo matching the official scale and sharpness.\n` +
                 `• ${EMOJIS.ANALYTICS} **Real-time Insights Sync** — Professional overview dashboard synced with actual views count & interactive edit mode.\n` +
                 `• ${EMOJIS.SECURITY} **Credential-Free Security** — Account login & register forms removed; 100% authenticated via secure license keys.\n\n` +
-                `**Installation Instructions:**\n` +
-                `1. Click the **Download APK (${version})** button below to open the Google Drive download.\n` +
-                `2. Download and install the APK on your Android phone (*Allow Install from Unknown Sources* if prompted).\n` +
-                `3. Open the app, enter your **Option A License Key** (issued via \`.key create\`), and tap **Activate Device & Unlock**.`
+                `**Installation & Activation Process:**\n` +
+                `1. Click the **Download APK (${version})** button below to download and install the app on your Android phone (*Allow Install from Unknown Sources* if prompted).\n` +
+                `2. Click **Buy License Key** below (or create a support ticket in <#${CONFIG.TICKET_PANEL_CHANNEL_ID}>) to purchase your **New Login Auth License Key**.\n` +
+                `3. Open the app, enter your **New Login Auth License Key**, and tap **Activate Device & Unlock** to unlock full access.`
             )
             .addFields(
                 { name: `${EMOJIS.PACKAGE} Package ID`, value: '`com.aistudio.instagram.kmpqrz`', inline: true },
@@ -747,23 +747,28 @@ export async function handlePrefixCommand(message) {
             .setFooter({ text: `InSightX HQ • Verified Release Build • Issued by @${message.author.username}` })
             .setTimestamp();
 
-        const downloadButton = new ActionRowBuilder().addComponents(
+        const actionRow = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setLabel(`Download APK (${version})`)
                 .setStyle(ButtonStyle.Link)
                 .setURL(driveUrl)
-                .setEmoji(getEmojiId(EMOJIS.ATTACHMENT) || getEmojiId(EMOJIS.DEVICE_BIND))
+                .setEmoji(getEmojiId(EMOJIS.ATTACHMENT) || getEmojiId(EMOJIS.DEVICE_BIND)),
+            new ButtonBuilder()
+                .setCustomId('ticket_open_buy')
+                .setLabel('Buy License Key')
+                .setStyle(ButtonStyle.Success)
+                .setEmoji(getEmojiId(EMOJIS.KEY) || getEmojiId(EMOJIS.TICKET))
         );
 
         return message.reply({
             embeds: [embed],
-            components: [downloadButton]
+            components: [actionRow]
         });
     }
 
     // .createuser shortcut (deprecated - points to .key create)
     if (command === 'createuser') {
-        return message.reply(`${EMOJIS.INFO || 'ℹ️'} Direct user creation has been replaced with Option A Hardware License Keys. Please use \`.key create [duration] [@user]\` instead!`);
+        return message.reply(`${EMOJIS.INFO || 'ℹ️'} Direct user creation has been replaced with New Login Auth License Keys. Please use \`.key create [duration] [@user]\` instead!`);
     }
 
     // .user <subcommand>
