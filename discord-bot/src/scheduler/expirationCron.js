@@ -1,10 +1,30 @@
 import cron from 'node-cron';
+import { EmbedBuilder } from 'discord.js';
 import { getSupabase } from '../database/supabaseClient.js';
 import { sendDiscordDm, sendEmail } from '../notifications/notifier.js';
 import { createExpirationNoticeEmbed } from '../embeds/customerEmbeds.js';
+import { purgeExpiredLicenseKeys } from '../database/licenseManager.js';
+import { logSecurity } from '../utils/channelLogger.js';
+import { CONFIG } from '../../config/constants.js';
+import { EMOJIS } from '../utils/emojis.js';
+import { formatDate } from '../utils/validators.js';
 
 export function startExpirationScheduler(client) {
-    // Run every hour to check subscriptions
+    // Run every 1 minute to auto-delete expired license keys immediately upon duration end
+    cron.schedule('* * * * *', async () => {
+        try {
+            await processExpiredLicenseKeys(client);
+        } catch (err) {
+            console.error('[License Key Expiry Scheduler Error]', err);
+        }
+    });
+
+    // Run immediately on startup to purge any keys that expired while bot was offline
+    processExpiredLicenseKeys(client).catch(err => {
+        console.error('[Startup License Key Purge Error]', err);
+    });
+
+    // Run every hour to check legacy subscriptions
     cron.schedule('0 * * * *', async () => {
         try {
             console.log('[Scheduler] Running subscription expiration & reminder checks...');
@@ -15,7 +35,31 @@ export function startExpirationScheduler(client) {
         }
     });
 
-    console.log('[Scheduler] Subscription expiration scheduler initialized (hourly).');
+    console.log('[Scheduler] Subscription (hourly) & License Key Auto-Delete (1m) schedulers initialized.');
+}
+
+export async function processExpiredLicenseKeys(client) {
+    const deletedKeys = await purgeExpiredLicenseKeys();
+    if (!deletedKeys || deletedKeys.length === 0) return;
+
+    console.log(`[Scheduler] Auto-deleted ${deletedKeys.length} expired license key(s): ${deletedKeys.map(k => k.key_code).join(', ')}`);
+
+    for (const key of deletedKeys) {
+        await logSecurity(client, new EmbedBuilder()
+            .setColor(CONFIG.COLORS.DANGER)
+            .setTitle(`${EMOJIS.EXPIRED || EMOJIS.EXPIRY} License Key Expired & Auto-Deleted`)
+            .setDescription(
+                `License key \`${key.key_code}\` reached the end of its validity and was **automatically deleted**.`
+            )
+            .addFields(
+                { name: 'Plan / Duration', value: `\`${key.plan_name || key.duration_days + ' Days'}\``, inline: true },
+                { name: 'Linked Discord', value: key.discord_user_id ? `<@${key.discord_user_id}> (\`${key.discord_username || key.discord_user_id}\`)` : '*Unlinked*', inline: true },
+                { name: 'Bound Device', value: key.bound_device_id ? `\`${key.bound_device_name || 'Android Device'}\` (\`${key.bound_device_id}\`)` : '*Not Bound*', inline: true },
+                { name: 'Expired At', value: formatDate(key.expires_at), inline: true }
+            )
+            .setTimestamp()
+        ).catch(() => {});
+    }
 }
 
 async function checkExpiringSubscriptions(client) {

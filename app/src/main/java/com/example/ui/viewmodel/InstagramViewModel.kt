@@ -18,10 +18,14 @@ import com.example.data.model.ReelInsights
 import com.example.data.model.SourceShare
 import com.example.data.network.ApifyRepository
 import com.example.data.network.AuthSession
+import com.example.data.network.LicenseInvalidException
+import com.example.data.network.NetworkOfflineException
 import com.example.data.network.SubscriptionAccessResult
 import com.example.data.network.SupabaseAuthRepository
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +118,7 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
     val isInsightsLoading: StateFlow<Boolean> = _isInsightsLoading.asStateFlow()
 
     private val preparedInsightKeys = mutableSetOf<String>()
+    private var securityHeartbeatJob: Job? = null
 
     fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
@@ -123,6 +128,96 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         storage.clearLegacyApifyToken()
         checkInitialSession()
+    }
+
+    private fun isLicenseSession(session: AuthSession): Boolean {
+        return session.userId.startsWith("lic_") || session.accessToken.startsWith("lic_token_")
+    }
+
+    private fun extractLicenseKey(session: AuthSession): String {
+        return session.accessToken.removePrefix("lic_token_").trim().uppercase()
+    }
+
+    private fun getDeviceModelName(): String {
+        val manufacturer = android.os.Build.MANUFACTURER.orEmpty().trim()
+        val model = android.os.Build.MODEL.orEmpty().trim()
+        val combined = listOf(manufacturer, model).filter { it.isNotBlank() }.distinct().joinToString(" ")
+        return combined.ifBlank { "Android Device" }
+    }
+
+    private fun forceLogoutWithReason(reason: String) {
+        securityHeartbeatJob?.cancel()
+        securityHeartbeatJob = null
+        storage.clearAuthSession()
+        _authUiState.value = AuthUiState.Unauthenticated(errorMessage = reason)
+    }
+
+    private fun startSecurityHeartbeat() {
+        securityHeartbeatJob?.cancel()
+        securityHeartbeatJob = viewModelScope.launch {
+            while (true) {
+                delay(30_000L)
+                verifyActiveSessionSecurity()
+            }
+        }
+    }
+
+    fun verifyActiveSessionSecurity() {
+        val currentState = _authUiState.value
+        if (currentState !is AuthUiState.Authenticated && currentState !is AuthUiState.AccessGated) return
+
+        viewModelScope.launch {
+            val cachedSession = storage.loadAuthSession()
+            if (cachedSession == null) {
+                forceLogoutWithReason("Session expired. Please log in again.")
+                return@launch
+            }
+            val deviceId = storage.getOrCreateDeviceId()
+
+            if (isLicenseSession(cachedSession)) {
+                val keyCode = extractLicenseKey(cachedSession)
+                val check = supabaseAuthRepository.verifyLicenseKeyAccess(keyCode, deviceId)
+                if (check.isSuccess) {
+                    val access = check.getOrThrow()
+                    storage.saveSubscriptionAccess(access)
+                    if (currentState !is AuthUiState.Authenticated && access.isAllowed) {
+                        _authUiState.value = AuthUiState.Authenticated(cachedSession)
+                    }
+                } else {
+                    val ex = check.exceptionOrNull()
+                    if (ex is LicenseInvalidException) {
+                        forceLogoutWithReason(ex.message ?: "Your license key was revoked or expired.")
+                    } else if (ex is NetworkOfflineException) {
+                        val cachedAccess = storage.loadSubscriptionAccess()
+                        if (cachedAccess != null && supabaseAuthRepository.isExpiryPassed(cachedAccess.expiryDate)) {
+                            forceLogoutWithReason("Your license key has expired. Please enter a new license key.")
+                        }
+                    }
+                }
+            } else {
+                val verifyResult = supabaseAuthRepository.verifyUserAccess(
+                    userId = cachedSession.userId,
+                    accessToken = cachedSession.accessToken,
+                    deviceId = deviceId,
+                )
+                val deviceCheck = supabaseAuthRepository.verifyAndLockDevice(
+                    userId = cachedSession.userId,
+                    accessToken = cachedSession.accessToken,
+                    deviceId = deviceId,
+                )
+                if (deviceCheck.isFailure) {
+                    forceLogoutWithReason(
+                        deviceCheck.exceptionOrNull()?.message ?: "This account is locked to another device."
+                    )
+                } else if (verifyResult.isSuccess) {
+                    val access = verifyResult.getOrThrow()
+                    storage.saveSubscriptionAccess(access)
+                    if (!access.isAllowed) {
+                        forceLogoutWithReason(access.message.ifBlank { "Your subscription has expired or was revoked." })
+                    }
+                }
+            }
+        }
     }
 
     fun checkInitialSession() {
@@ -135,6 +230,32 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             val deviceId = storage.getOrCreateDeviceId()
+
+            if (isLicenseSession(cachedSession)) {
+                val keyCode = extractLicenseKey(cachedSession)
+                val check = supabaseAuthRepository.verifyLicenseKeyAccess(keyCode, deviceId)
+                if (check.isSuccess) {
+                    val access = check.getOrThrow()
+                    storage.saveSubscriptionAccess(access)
+                    _authUiState.value = AuthUiState.Authenticated(cachedSession)
+                    startSecurityHeartbeat()
+                } else {
+                    val ex = check.exceptionOrNull()
+                    if (ex is LicenseInvalidException) {
+                        forceLogoutWithReason(ex.message ?: "Your license key was revoked or expired.")
+                    } else {
+                        val cachedAccess = storage.loadSubscriptionAccess()
+                        if (cachedAccess != null && cachedAccess.isAllowed && !supabaseAuthRepository.isExpiryPassed(cachedAccess.expiryDate)) {
+                            _authUiState.value = AuthUiState.Authenticated(cachedSession)
+                            startSecurityHeartbeat()
+                        } else {
+                            forceLogoutWithReason("Your license key has expired or could not be verified.")
+                        }
+                    }
+                }
+                return@launch
+            }
+
             var activeSession = cachedSession
 
             // Refresh JWT if expired or about to expire so user never needs to log in again
@@ -187,6 +308,7 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
                 storage.saveSubscriptionAccess(access)
                 if (access.isAllowed) {
                     _authUiState.value = AuthUiState.Authenticated(activeSession)
+                    startSecurityHeartbeat()
                 } else {
                     _authUiState.value = AuthUiState.AccessGated(access)
                 }
@@ -194,11 +316,13 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
                 val cachedAccess = storage.loadSubscriptionAccess()
                 if (cachedAccess != null && cachedAccess.isAllowed) {
                     _authUiState.value = AuthUiState.Authenticated(activeSession)
+                    startSecurityHeartbeat()
                 } else if (cachedAccess != null && !cachedAccess.isAllowed) {
                     _authUiState.value = AuthUiState.AccessGated(cachedAccess)
                 } else {
                     // Stay logged in if we have a valid persisted session until subscription check succeeds
                     _authUiState.value = AuthUiState.Authenticated(activeSession)
+                    startSecurityHeartbeat()
                 }
             }
         }
@@ -214,7 +338,8 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             val deviceId = storage.getOrCreateDeviceId()
-            val result = supabaseAuthRepository.activateLicenseKey(keyCode, deviceId)
+            val deviceName = getDeviceModelName()
+            val result = supabaseAuthRepository.activateLicenseKey(keyCode, deviceId, deviceName)
             if (result.isFailure) {
                 val err = result.exceptionOrNull()?.message ?: "License activation failed. Please check your key."
                 _authUiState.value = AuthUiState.Unauthenticated(screen = currentScreen, isLoading = false, errorMessage = err)
@@ -237,6 +362,7 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
 
             if (access.isAllowed) {
                 _authUiState.value = AuthUiState.Authenticated(session)
+                startSecurityHeartbeat()
             } else {
                 _authUiState.value = AuthUiState.AccessGated(access)
             }
@@ -372,6 +498,8 @@ class InstagramViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logout() {
+        securityHeartbeatJob?.cancel()
+        securityHeartbeatJob = null
         storage.clearAuthSession()
         _authUiState.value = AuthUiState.Unauthenticated(screen = AuthScreenType.LOGIN)
     }

@@ -29,6 +29,9 @@ data class SubscriptionAccessResult(
     val message: String,
 )
 
+class LicenseInvalidException(message: String) : IllegalStateException(message)
+class NetworkOfflineException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
 class SupabaseAuthRepository {
 
     private val client: OkHttpClient = OkHttpClient.Builder()
@@ -620,7 +623,86 @@ class SupabaseAuthRepository {
                 if (e is IllegalStateException) return@withContext Result.failure(e)
             }
 
-            // 2. Fallback: Query bot_config / license_keys directly via REST
+            // 2. Fallback: Query license_keys directly via REST (in case RPC isn't installed)
+            try {
+                val directReq = Request.Builder()
+                    .url("$baseUrl/rest/v1/license_keys?key_code=eq.$cleanKey&select=*")
+                    .get()
+                    .header("apikey", apiKey)
+                    .header("Authorization", "Bearer $apiKey")
+                    .build()
+
+                client.newCall(directReq).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful && body.isNotBlank()) {
+                        val arr = JSONArray(body)
+                        if (arr.length() > 0) {
+                            val row = arr.getJSONObject(0)
+                            val isActive = row.optBoolean("is_active", true)
+                            if (!isActive) {
+                                return@withContext Result.failure(LicenseInvalidException("This license key has been revoked by an administrator."))
+                            }
+                            val boundDevice = row.optString("bound_device_id", "")
+                            val isUsed = row.optBoolean("is_used", false)
+                            val expiresAtStr = row.optString("expires_at", "")
+                            val planName = row.optString("plan_name", "Pro License")
+
+                            if (isUsed && isExpiryPassed(expiresAtStr)) {
+                                return@withContext Result.failure(LicenseInvalidException("This license key has expired."))
+                            }
+                            if (isUsed && boundDevice.isNotBlank() && boundDevice != "null" && boundDevice != deviceId) {
+                                val devName = row.optString("bound_device_name", "Registered Device")
+                                return@withContext Result.failure(
+                                    LicenseInvalidException("This license key is locked to another device ($devName). Contact admin to reset device lock.")
+                                )
+                            }
+
+                            val now = System.currentTimeMillis()
+                            val durationDays = row.optInt("duration_days", 30)
+                            val finalExpiry = if (isUsed && expiresAtStr.isNotBlank() && expiresAtStr != "null") {
+                                expiresAtStr
+                            } else {
+                                formatUtcIso(now + (durationDays.toLong() * 86400000L))
+                            }
+
+                            if (!isUsed || boundDevice.isBlank() || boundDevice == "null") {
+                                val patchPayload = JSONObject().apply {
+                                    put("is_used", true)
+                                    put("bound_device_id", deviceId)
+                                    put("bound_device_name", deviceName)
+                                    put("activated_at", formatUtcIso(now))
+                                    put("expires_at", finalExpiry)
+                                    put("updated_at", formatUtcIso(now))
+                                }.toString()
+
+                                val patchReq = Request.Builder()
+                                    .url("$baseUrl/rest/v1/license_keys?key_code=eq.$cleanKey")
+                                    .patch(patchPayload.toRequestBody(jsonMediaType))
+                                    .header("apikey", apiKey)
+                                    .header("Authorization", "Bearer $apiKey")
+                                    .header("Content-Type", "application/json")
+                                    .build()
+                                client.newCall(patchReq).execute().close()
+                            }
+
+                            return@withContext Result.success(
+                                SubscriptionAccessResult(
+                                    isAllowed = true,
+                                    accountStatus = "active",
+                                    subscriptionStatus = "active",
+                                    expiryDate = finalExpiry,
+                                    productName = planName,
+                                    message = "License key activated successfully!"
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is LicenseInvalidException || e is IllegalStateException) return@withContext Result.failure(e)
+            }
+
+            // 3. Fallback: Query bot_config directly via REST
             val configReq = Request.Builder()
                 .url("$baseUrl/rest/v1/bot_config?key=eq.license_key:$cleanKey&select=value")
                 .get()
@@ -637,17 +719,21 @@ class SupabaseAuthRepository {
                         if (valObj != null) {
                             val isActive = valObj.optBoolean("is_active", true)
                             if (!isActive) {
-                                return@withContext Result.failure(IllegalStateException("This license key has been revoked by an administrator."))
+                                return@withContext Result.failure(LicenseInvalidException("This license key has been revoked by an administrator."))
                             }
                             val boundDevice = valObj.optString("bound_device_id", "")
                             val isUsed = valObj.optBoolean("is_used", false)
                             val expiresAtStr = valObj.optString("expires_at", "")
                             val planName = valObj.optString("plan_name", "Pro License")
 
+                            if (isUsed && isExpiryPassed(expiresAtStr)) {
+                                return@withContext Result.failure(LicenseInvalidException("This license key has expired."))
+                            }
+
                             if (isUsed && boundDevice.isNotBlank() && boundDevice != "null" && boundDevice != deviceId) {
                                 val devName = valObj.optString("bound_device_name", "Registered Device")
                                 return@withContext Result.failure(
-                                    IllegalStateException("This license key is locked to another device ($devName). Contact admin to reset device lock.")
+                                    LicenseInvalidException("This license key is locked to another device ($devName). Contact admin to reset device lock.")
                                 )
                             }
 
@@ -657,26 +743,20 @@ class SupabaseAuthRepository {
                             val finalExpiry = if (isUsed && expiresAtStr.isNotBlank() && expiresAtStr != "null") {
                                 expiresAtStr
                             } else {
-                                java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-                                    timeZone = java.util.TimeZone.getTimeZone("UTC")
-                                }.format(java.util.Date(now + (durationDays.toLong() * 86400000L)))
+                                formatUtcIso(now + (durationDays.toLong() * 86400000L))
                             }
 
                             if (!isUsed || boundDevice.isBlank() || boundDevice == "null") {
                                 valObj.put("is_used", true)
                                 valObj.put("bound_device_id", deviceId)
                                 valObj.put("bound_device_name", deviceName)
-                                valObj.put("activated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-                                    timeZone = java.util.TimeZone.getTimeZone("UTC")
-                                }.format(java.util.Date(now)))
+                                valObj.put("activated_at", formatUtcIso(now))
                                 valObj.put("expires_at", finalExpiry)
 
                                 val patchPayload = JSONObject().apply {
                                     put("key", "license_key:$cleanKey")
                                     put("value", valObj)
-                                    put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
-                                        timeZone = java.util.TimeZone.getTimeZone("UTC")
-                                    }.format(java.util.Date(now)))
+                                    put("updated_at", formatUtcIso(now))
                                 }.toString()
 
                                 val upsertReq = Request.Builder()
@@ -704,9 +784,156 @@ class SupabaseAuthRepository {
                 }
             }
 
-            Result.failure(IllegalStateException("Invalid license key. Please check the code."))
+            Result.failure(LicenseInvalidException("Invalid license key. Please check the code."))
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * External security check: verifies against Supabase that an already-logged-in license key
+     * still exists (not revoked/deleted), is active, is not expired, and is still bound to this deviceId.
+     */
+    suspend fun verifyLicenseKeyAccess(
+        keyCode: String,
+        deviceId: String,
+    ): Result<SubscriptionAccessResult> = withContext(Dispatchers.IO) {
+        val baseUrl = getSupabaseUrl()
+        val apiKey = getPublishableKey()
+        val cleanKey = keyCode.trim().uppercase()
+
+        if (cleanKey.isBlank() || deviceId.isBlank()) {
+            return@withContext Result.failure(LicenseInvalidException("Invalid session credentials. Please log in again."))
+        }
+        if (baseUrl.isBlank() || apiKey.isBlank()) {
+            return@withContext Result.failure(NetworkOfflineException("Supabase configuration missing."))
+        }
+
+        try {
+            var serverResponded = false
+            var keyRecord: JSONObject? = null
+
+            // 1. Check public.license_keys
+            val licReq = Request.Builder()
+                .url("$baseUrl/rest/v1/license_keys?key_code=eq.$cleanKey&select=*")
+                .get()
+                .header("apikey", apiKey)
+                .header("Authorization", "Bearer $apiKey")
+                .build()
+
+            client.newCall(licReq).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (resp.isSuccessful && body.isNotBlank()) {
+                    serverResponded = true
+                    val arr = JSONArray(body)
+                    if (arr.length() > 0) {
+                        keyRecord = arr.getJSONObject(0)
+                    }
+                }
+            }
+
+            // 2. If not in license_keys, check bot_config fallback
+            if (keyRecord == null) {
+                val cfgReq = Request.Builder()
+                    .url("$baseUrl/rest/v1/bot_config?key=eq.license_key:$cleanKey&select=value")
+                    .get()
+                    .header("apikey", apiKey)
+                    .header("Authorization", "Bearer $apiKey")
+                    .build()
+
+                client.newCall(cfgReq).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful && body.isNotBlank()) {
+                        serverResponded = true
+                        val arr = JSONArray(body)
+                        if (arr.length() > 0) {
+                            keyRecord = arr.getJSONObject(0).optJSONObject("value")
+                        }
+                    }
+                }
+            }
+
+            if (!serverResponded) {
+                return@withContext Result.failure(NetworkOfflineException("Unable to reach security server."))
+            }
+
+            val record = keyRecord
+                ?: return@withContext Result.failure(
+                    LicenseInvalidException("Your license key was revoked or deleted. Please log in with a valid key.")
+                )
+
+            val isActive = record.optBoolean("is_active", true)
+            if (!isActive) {
+                return@withContext Result.failure(
+                    LicenseInvalidException("This license key has been revoked by an administrator.")
+                )
+            }
+
+            val expiresAtStr = record.optString("expires_at", "")
+            if (isExpiryPassed(expiresAtStr)) {
+                return@withContext Result.failure(
+                    LicenseInvalidException("Your license key has expired. Please enter a new license key.")
+                )
+            }
+
+            val boundDevice = record.optString("bound_device_id", "")
+            if (boundDevice.isBlank() || boundDevice == "null") {
+                return@withContext Result.failure(
+                    LicenseInvalidException("Device lock was reset by an administrator. Please log in again.")
+                )
+            }
+            if (boundDevice != deviceId) {
+                val devName = record.optString("bound_device_name", "another device")
+                return@withContext Result.failure(
+                    LicenseInvalidException("This license key is bound to $devName. Logged out from this device.")
+                )
+            }
+
+            val planName = record.optString("plan_name", "Pro License")
+            Result.success(
+                SubscriptionAccessResult(
+                    isAllowed = true,
+                    accountStatus = "active",
+                    subscriptionStatus = "active",
+                    expiryDate = expiresAtStr.takeIf { it.isNotBlank() && it != "null" },
+                    productName = planName,
+                    message = "License active on this device."
+                )
+            )
+        } catch (e: LicenseInvalidException) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(NetworkOfflineException(e.message ?: "Network error", e))
+        }
+    }
+
+    fun isExpiryPassed(isoStr: String?): Boolean {
+        if (isoStr.isNullOrBlank() || isoStr == "null") return false
+        val cleaned = isoStr.trim()
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        for (fmt in formats) {
+            try {
+                val sdf = java.text.SimpleDateFormat(fmt, java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }
+                val parsed = sdf.parse(cleaned)
+                if (parsed != null) {
+                    return System.currentTimeMillis() > parsed.time
+                }
+            } catch (_: Exception) {}
+        }
+        return false
+    }
+
+    private fun formatUtcIso(millis: Long): String {
+        return java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(java.util.Date(millis))
     }
 }
